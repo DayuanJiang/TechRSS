@@ -1,0 +1,67 @@
+{
+  "id": 50641990,
+  "by": "g0xA52A2A",
+  "title": "Optimizing Rustc's next trait solver",
+  "url": "https://donsz.nl/blog/optimizing-rustcs-next-trait-solver",
+  "score": 159,
+  "createdAt": 1795923043,
+  "aiSummary": {
+    "chinese_title": "Rustc 新 trait solver：病态案例提速，整体编译性能仍待验证",
+    "discussion_overview": [
+      {
+        "category": "总体性能与基准代表性",
+        "summary": "评论认为文章主要证明了新 solver 对病态 type system 案例的改善，却没有给出足够的整体编译性能数据。有人引用 10 月的 Rust 性能比较，指出当时编译器约有 6% 的回归，因此担忧 Rust 会重演 C++ 编译缓慢的问题。回应称该实现仍在开发中，之后已有多项优化合入，目标是最终与旧 solver 持平或更快。回应还强调现有 benchmark 在类型系统部分刻意偏向病态案例，不能直接代表普通 Rust 项目的平均体验。",
+        "supportid": [
+          "50687278",
+          "50687332"
+        ]
+      },
+      {
+        "category": "类型检查与逻辑/约束求解的关系",
+        "summary": "多位评论者认为 Rustc 将 trait solving 明确表述为逻辑编程很有意思，但这并非独特路线。带有 typeclass 的语言，其实例选择、模板或 overload resolution 本就可视为约束或逻辑问题；C++、Swift、Haskell、Idris、F*、Dafny、Koka 等都被列为相近例子。也有人指出部分编译器直接采用 Z3 做 type checking，而 theorem prover 与逻辑的联系更深。另一种更直观的表述是 constraint-based programming：类型系统对应某种逻辑，类型可被视为在编译期处理的值。",
+        "supportid": [
+          "50685496",
+          "50686433",
+          "50685698",
+          "50686806",
+          "50685619",
+          "50687397",
+          "50685940"
+        ]
+      },
+      {
+        "category": "通用求解器与专用实现的取舍",
+        "summary": "一条经验性评论称，其 C 编译器 rcc 在 -O3 阶段用手写 solver 求解 contracts，实际比尝试过的 Z3 等通用工具更快。其理由是进程内专用实现没有通用求解器的调用和抽象开销，类比 MySQL 与嵌入式 SQLite 的差别。这说明即使类型或契约问题可被形式化为逻辑，编译器工程仍可能为可预测的延迟与吞吐量选择专门算法。该观点也补充了前述讨论：逻辑建模不必然意味着直接依赖通用 SMT solver。",
+        "supportid": [
+          "50687446"
+        ]
+      },
+      {
+        "category": "文章示例可能存在笔误",
+        "summary": "读者称 caching 章节开头的代码说明声称变量发生了 swap，但片段中看不出实际交换操作。另一位读者独立得出了相同结论，认为 swap 确实缺失。该疑问没有在评论中得到作者澄清，因此可能是文章示例、文字描述或读者理解三者之一存在偏差。它不否定 solver 的设计，但影响读者理解缓存规范化过程的具体机制。",
+        "supportid": [
+          "50686069",
+          "50686343"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "trait solver",
+        "explanation": "Rustc 中负责推导 trait 实现、处理泛型约束与相关类型义务的类型系统求解器。"
+      },
+      {
+        "term": "constraint-based programming（约束编程）",
+        "explanation": "把程序的类型、关系或条件表示为约束，再由求解过程判断是否存在满足条件的解。"
+      },
+      {
+        "term": "Z3",
+        "explanation": "Microsoft Research 开发的 SMT solver，可用于自动判断逻辑公式及类型约束是否可满足。"
+      }
+    ],
+    "context": "Rustc（Rust 的官方编译器）正在开发 next trait solver，以替换或演进现有的 trait 求解机制；这类机制决定泛型、trait bound、关联类型等复杂类型规则能否被正确且高效地推导。文章聚焦通过缓存和求解策略处理会导致类型检查爆炸式变慢的病态输入，但评论者关注它是否会拖慢普通项目的完整编译时间。讨论建立在 Curry–Howard 对应等类型与逻辑的关联之上：typeclass（类型类）实例解析、C++ template 与 overload resolution 往往都可转化为约束求解。Z3（SMT 自动定理求解器）代表通用逻辑工具，而编译器也常采用手写的专用 solver 来避免通用工具的额外开销。",
+    "emoji": "🤔",
+    "sarcastic_question": "病态案例快了，普通项目的六成回归谁买单？"
+  },
+  "articleSummary": "## 一句话总结\nRust 新一代 trait solver 通过重写数据结构、优化内存布局和改进查询去重机制，成功解决了性能瓶颈，即将在 1.102 版本中正式落地。\n\n## 正文\n\n### 十年磨一剑：从 Chalk 到 \"Project Zero\"\nRust 1.0 发布仅仅 72 天后，Chalk 项目就启动了，目的是形式化 Rust 的 trait 系统。但当时的 trait 系统本身就有正确性问题，导致 Chalk 举步维艰。直到 2022 年 10 月，Rust 团队才正式启动了现在的 \"next trait solver\" 项目。这个项目的终极目标是 \"Project Zero\"——彻底消除类型系统中的 soundness bugs。有些老 bug 甚至可以追溯到 2015 年 5 月，比如利用 implied bounds 把短生命周期 'a 强行转成 'static，这在旧架构下根本无法修复。\n\n### Trait Solver 本质上就是个 Prolog 运行时\n说白了，trait solver 就是在回答 \"某个类型是否满足某个 trait 约束\" 这个问题。这和逻辑编程语言 Prolog 惊人地相似。在 Prolog 里，你定义事实和关系，然后提问；在 Rust 里，`impl` 块就是事实，trait 之间的继承就是关系。比如编译器问 `u64: Clone` 吗？Solver 会发现 `u64` 实现了 `Copy`，而 `Copy` 意味着 `Clone`，于是推导出答案为真。虽然新旧 solver 都没直接承认自己在写 Prolog，但核心逻辑确实就是一套逻辑推导引擎。\n\n### 证明过程就是不断递归拆解子问题\n当编译器检查代码时，它会向 trait solver 发起查询。比如检查 `Sized` trait，对于基本类型如 `i32`，答案是编译器内置的；但对于自定义结构体 `Kitten`，solver 就得递归检查它的所有字段是否都实现了 `Sized`。更有意思的是泛型函数，比如 `fn weird_add`，函数内部的 `T: Add` 可以直接用 `where` 约束作为证明依据。这里有个细节：Rust 会隐式给泛型参数加上 `Sized` 约束，所以 `T: Add` 实际上等同于 `T: Add + Sized`。\n\n### 一个查询可能引发连锁反应\ntrait solving 并不总是单步查找。比如处理 `u32: Into<u64>` 时，solver 找到了一个泛型 `impl`，但这有个前提条件：`U: From`。于是 solver 必须把这个前提条件作为新的子查询加入队列。这意味着一个查询可能裂变成多个子查询，子查询还能继续裂变。这种多步推导机制虽然强大，但也带来了巨大的性能挑战：如果队列处理不当，重复计算和内存开销会迅速失控。这也是新 solver 必须优化的核心痛点之一。"
+}
