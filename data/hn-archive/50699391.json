@@ -1,0 +1,87 @@
+{
+  "id": 50699391,
+  "by": "josefinaspidlen",
+  "title": "Uncovering Hidden TCP Throttling in the Linux Kernel",
+  "url": "https://www.cdn77.com/blog/debugging-nginx-linux-contribution",
+  "score": 226,
+  "createdAt": 1796052004,
+  "aiSummary": {
+    "chinese_title": "systemd cgroup误判内存压力，Linux TCP遭一秒隐性限速",
+    "discussion_overview": [
+      {
+        "category": "cgroup 内存压力判定与隐藏限速",
+        "summary": "评论质疑：未设置 memory.high、memory.max 等限制且主机仍有大量空闲内存时，为何 cgroup 仍会被标记为存在内存压力。文中机制是以约 2MiB 的回收扫描窗口为基准，若释放页不足扫描页的约 40%，便将该 cgroup 的全部 socket 限速一秒，却不把全机空闲内存纳入公式；这被认为不符合通常对“内存压力”的理解。systemd 会把每个服务自动置入 cgroup 并启用默认 controller，使得应用即使没有主动配置资源限制也可能触发此行为。有人建议以启动参数 cgroup.memory=nosocket 规避 socket memory 计入 cgroup，同时也有人认为这种由 systemd/cgroup 带来的默认复杂性本可避免；内核中按机器规模缩放窗口的 TODO 虽已删除，相关设计意图仍然存在。",
+        "supportid": [
+          "50703098",
+          "50703421",
+          "50703760",
+          "50702504",
+          "50704840",
+          "50704165"
+        ]
+      },
+      {
+        "category": "以生产速率目标捕捉性能退化",
+        "summary": "有观点主张在生产环境持续执行目标吞吐率测试，并在实际速率低于目标时写入断言或告警日志。这样做不要求预先知道根因是 TCP、内存回收还是别的内核行为，而是先把用户可见的性能契约固定下来。此次问题恰好是 memory throttle，下一次的退化源头可能完全不同，因此仅靠特定指标监控不足以覆盖。该思路将端到端速率视为比内部配置更可靠的故障探针。",
+        "supportid": [
+          "50701896"
+        ]
+      },
+      {
+        "category": "调试文章与 Linux 性能工具的知识价值",
+        "summary": "多位读者认为，这类从现象一路追到 Linux 内核实现的网络调试记录，能弥补“理解协议概念但不会落到 Linux 实现”的断层。评论特别肯定了作者愿意深入 rabbit hole 后整理和公开过程，因为许多配置语义分散在 man page、邮件列表和源码中。建议的学习路径包括 Brendan Gregg 的《Systems Performance》与《BPF Performance Tools》，前者覆盖 Linux 诊断工具，后者介绍 eBPF 工具。还提到 kprobe、bpftrace 以及 Linux 内核源码地图，强调最终仍需借助源码核实行为。",
+        "supportid": [
+          "50701114",
+          "50703990",
+          "50704132",
+          "50703487",
+          "50704102"
+        ]
+      },
+      {
+        "category": "dirty page 默认策略的另一类 I/O 停顿",
+        "summary": "讨论延伸到 Linux 的 dirty page 写回策略：有人认为默认 vm.dirty_ratio 允许过多脏页累积，尤其大内存配机械硬盘时会制造长时间写入停顿，并倾向改用固定的 vm.dirty_bytes，例如 256MiB 或不超过 1GiB。纠正意见指出，20% 的基数是“dirtyable”内存而非全部内存，且内核会在 background 与 hard limit 中点的 freerun 阈值后渐进限速，并非到上限才突然减速。对大量临时文件缓存，一方认为不应过早刷盘，另一方则认为多租户机器必须限制这种脏页扩张。还有实例称写回期间页表锁定会阻塞新页分配，导致 rsync 备份停顿超过一分钟；其根治需要 VFS 层面的重大改造。",
+        "supportid": [
+          "50701453",
+          "50702443",
+          "50701742",
+          "50702354",
+          "50703778",
+          "50702522"
+        ]
+      },
+      {
+        "category": "“未使用 AI”声明引发的写作信任问题",
+        "summary": "文章标注“未使用 AI”被认为反映出人类原创内容如今也要主动证明来源的尴尬。有人怀疑 AI 生成内容不会诚实自我标注，因而这种声明无法构成可靠鉴别机制。另一种看法是模板化段落、小标题措辞和未经编辑的文风往往已足以暴露 LLM 痕迹。评论还描述了跨组织项目中双方疑似各用 LLM 自动回信的场景，担忧人类并未真正阅读、编辑或承担内容责任。",
+        "supportid": [
+          "50703390",
+          "50703712",
+          "50704177",
+          "50704243"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "cgroup",
+        "explanation": "Linux 内核的控制组机制，用于按进程组进行资源记账、限制和隔离；systemd 常为每项服务自动创建一个 cgroup。"
+      },
+      {
+        "term": "memory reclaim（内存回收）",
+        "explanation": "Linux 为释放可用内存而扫描并回收页面的过程；此处回收效率比率被用作 cgroup 的内存压力信号。"
+      },
+      {
+        "term": "dirty page（脏页）",
+        "explanation": "内容已被修改但尚未写回磁盘的内存页面；积累过多会在集中 writeback 时造成 I/O 和分配停顿。"
+      },
+      {
+        "term": "vm.dirty_ratio / vm.dirty_bytes",
+        "explanation": "Linux 控制脏页写回阈值的参数，前者按可写回内存比例设定，后者以固定字节数设定。"
+      }
+    ],
+    "context": "该文追踪了一种 Linux TCP 性能异常：服务由 systemd（Linux 服务管理器）启动后会自动进入 cgroup（内核资源控制组），即使没有显式设置内存上限，也可能启用 memory controller（内存资源控制器）的 socket memory 记账。内核的 memory reclaim（页面回收）会按 cgroup 统计扫描与释放页面；在所讨论版本中，约 2MiB 扫描窗口内回收效率低于约 40%就会产生压力信号，并让该组所有 TCP socket 限速约一秒。争议的关键是该判定未直接考虑整机是否仍有空闲 RAM，因而“有充足内存却被限速”看起来像隐蔽的默认行为。cgroup.memory=nosocket 是关闭 socket 内存计入 cgroup 的启动参数，可作为绕过方式，但会改变资源记账和限制语义。",
+    "emoji": "🔍",
+    "sarcastic_question": "机器内存空着，TCP为何还要罚站一秒？"
+  },
+  "articleSummary": "## 一句话总结\nLinux 内核的 cgroup 内存压力判定机制存在设计缺陷，导致大内存机器仅因内存回收效率低（而非内存不足）就误杀 TCP 接收窗口，造成 Nginx 下载速度暴跌。\n\n## 正文\n\n### 离奇的“半夜减速”现象\n故事的起因是一个让人摸不着头脑的客户投诉：边缘服务器的下载速度会突然暴跌，持续几个小时后又自动恢复正常。最诡异的是，这种现象没有任何报错，也不影响该服务器上的所有客户端。比如有一次，速度在凌晨 3 点突然垮掉，一直持续 5 个小时，到了早上 8 点又像没事人一样恢复了。监控里只有网卡流量变低，系统日志、CPU、内存、磁盘 I/O 全都显示正常，常规的排查手段完全失效。\n\n### 嫌疑锁定：只有 Cache Miss 受害\n既然常规指标看不出问题，作者开始对比差异。他们发现，这个问题只出现在 HTTP 缓存未命中（Cache Miss）的场景下。如果直接在服务器上用 curl 测试，下载速度飞快；但只要走 Nginx 代理下载，速度就慢得像蜗牛。而且，只要重启服务器，问题就能消失一段时间。这说明问题不在网络链路，而在本地的 Nginx 进程或者内核态。静态配置检查一无所获，Nginx 版本、Sysctl 参数甚至内核版本都和健康节点一模一样。\n\n### 用户态无罪，内核态有鬼\n既然只影响 Nginx，作者起初怀疑是 Nginx 在用户态搞鬼，比如 read syscall 调用不及时或者 epoll 机制出问题。他们用 bpftrace 对 read 和 epoll 相关系统调用进行了埋点，结果发现 Nginx 读数据非常积极，只要 buffer 里有数据就读到 EAGAIN 为止，完全符合预期。用户态没毛病，那问题只能出在更底层的内核协议栈里。\n\n### 抓到了：缩水的接收窗口\n作者把目光转向内核 TCP 协议栈，在 `tcp_rcv_established` 函数上挂了 kprobe，打印出 `tcp_sock` 结构体的关键字段。终于发现了端倪：出问题的时候，连接的 `rcv_ssthresh`（接收窗口阈值）变得极小，刚好等于 4 倍的 MSS（最大报文段长度）。这个值是由 `tcp_adjust_rcv_ssthresh()` 函数写入的，而调用它的前提是 `tcp_under_memory_pressure()` 返回真。奇怪的是，系统的 SNMP 计数器显示 TCP 内存压力为零，为什么内核还认为有内存压力？\n\n### 隐秘的 cgroup 陷阱\n原来，`tcp_under_memory_pressure()` 的判定逻辑里藏着一个“私货”：它不仅检查全局 TCP 内存压力，还会检查 socket 所在 cgroup 的内存压力。Systemd 默认会把服务放进非 root cgroup 并开启内存控制器。这就导致了一个隐蔽的机制：只要 cgroup 触发了内存回收（Memory Reclaim），且回收效率不高，内核就会认为有压力，进而调用 `tcp_adjust_rcv_ssthresh()` 强制收缩所有 socket 的接收窗口。\n\n### 硬编码的“2MB 陷阱”\n更有意思的是，这个压力判定逻辑极其“粗暴”。内核里硬编码了一个 2MB 的扫描窗口（`vmpressure_win`），如果在这个小窗口内，内存回收扫描了 2MB 数据却只释放了不到 40%，就会被判定为压力过大。这个算法完全不考虑机器实际还有多少空闲内存。对于 CDN 这种拥有几百 GB 空闲内存、但缓存目录极其复杂的服务器来说，偶尔的回收效率低是家常便饭，结果却触发了误判，导致 Nginx 的所有连接被限流一秒钟，周而复始，吞吐量彻底崩盘。\n\n### 临时止血与根治方案\n找到了病灶，解决方案就简单了。既然 `vmpressure()` 函数对 root cgroup 会直接返回，不触发压力判定，作者就把 Nginx 进程移回了 root cgroup，问题立马解决。为了方便后人排查，他们还向 Linux 社区提交了补丁，在 Linux 6.19 版本中新增了 `sock_throttled` 计数器，让这种隐蔽的限流终于变得可观测。至于更完美的内核修复方案，作者卖了个关子，表示敬请期待后续文章。"
+}

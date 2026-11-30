@@ -1,0 +1,96 @@
+{
+  "id": 50676130,
+  "by": "fanf2",
+  "title": "The state of Rust allocators in 2026: stabilised",
+  "url": "https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/",
+  "score": 127,
+  "createdAt": 1796019604,
+  "aiSummary": {
+    "chinese_title": "Rust 自定义分配器稳定：生态适配、性能收益与语言复杂度之争",
+    "discussion_overview": [
+      {
+        "category": "显式分配器的适用场景与作用范围",
+        "summary": "支持者认为，自定义分配器并非只适用于整个程序替换全局 heap。软实时音频可仅在 audio callback 与 DSP 辅助线程使用具有有界最坏延迟、无 mutex 的分配器，其余代码仍用系统分配器。内核启动阶段、嵌入式脚本、游戏物理对象与 GUI 对象也可按子系统采用不同策略。反对者承认极限性能、内存极小的 embedded 系统确有需求，但认为大多数程序员不必承担这套控制复杂度；embedded 场景尤其关心 malloc 失败后仍能保留网络栈和日志恢复能力。",
+        "supportid": [
+          "50696751",
+          "50697759",
+          "50697052",
+          "50697190",
+          "50698253",
+          "50698035",
+          "50697783"
+        ]
+      },
+      {
+        "category": "容器、依赖库与 Zig 式可组合性",
+        "summary": "争论的核心不只是能否写 allocator，而是标准容器和依赖能否把 allocator 一路传递下去。有人以每个 Web 请求一个 bump allocator 为例，指出若 HashMap 等主要内存消费者仍走全局分配器，就无法限制单请求内存、改善 cache locality，或避免 syscall 与 mutex。另一方认为项目中虽常见 arena 或 bump allocator，却很少需要让它直接服务通用 HashMap；这被反驳为恰恰忽略了大型服务中容器的实际占用。评论还将 Zig 对比为其标准数据结构普遍接受 allocator、第三方库通常也兼容，且可围绕接口做 static analysis。",
+        "supportid": [
+          "50696887",
+          "50697062",
+          "50698567",
+          "50698389",
+          "50698612",
+          "50697945"
+        ]
+      },
+      {
+        "category": "bump allocator 不只是“廉价临时分配”",
+        "summary": "一次 frame 内的临时分配被视为 Handmade 社区常举的案例，但评论指出 Rust 往往可借助 str::split_once 等 API 避免创建临时 growable array，因此未必需要以 allocator 解决所有问题。另一种看法强调 bump allocator 的价值不仅是快速分配：它还可减少 memory fragmentation 和 page fault，并改善 CPU cache 使用。存储引擎经验被用来说明，这些问题即使已出现，也不容易自然推导出 allocator 设计才是解法。实现层面，简单 bump allocator 的 deallocate 可以是 no-op，但实际高效使用通常还需要保存并回滚 offset，且必须处理 lifetime。",
+        "supportid": [
+          "50697945",
+          "50698528",
+          "50698701",
+          "50698752"
+        ]
+      },
+      {
+        "category": "Rust 是否因稳定化而进一步膨胀",
+        "summary": "批评者担心 custom allocator 会污染普通 crate 的 API，使 Rust 更像为所有人堆功能的 C++；他们认为即使自己理解需求，也不希望日常开发被迫面对这种 niche complexity。有人进一步称 Rust 写 bump allocator、vector 或 hashmap 比 C 或 Zig 冗长得多，按常规路径写 Web server 还可能得到数 MB 二进制；对比者则指出应先统一 static linking 条件，而 Zig 可只依赖 Linux syscall API 并启用 linker garbage collection。回应者认为这次不是往核心语法塞特性，而是把既有、彼此不兼容的库层实践标准化，从而让 kernel、RCU 和 async I/O 等 crate 更易组合；即使 Rust 版 bcachefs 对象文件大约比 C 版大 50%，也被认为值得。",
+        "supportid": [
+          "50697915",
+          "50698100",
+          "50698525",
+          "50698581",
+          "50698133",
+          "50698147",
+          "50698428"
+        ]
+      },
+      {
+        "category": "多年不稳定后为何才定案",
+        "summary": "稳定化的难点主要是设计共识与 soundness，而不是简单把旧实验接口“打开”。相关工作包括协调大量利益相关者、修复一批 soundness bugs，并因此派生出仍未稳定的 AllocatorClone 和 StaticAllocator trait。Allocator trait 的安全文档被重写得更严密，且规范明确不允许 panic。接口是否应 dyn-safe，还是采用 associated types，也曾是无法同时满足的关键取舍。",
+        "supportid": [
+          "50696899",
+          "50697654",
+          "50698280"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Allocator trait",
+        "explanation": "Rust 用于描述分配、释放及其安全约束的 trait；容器可通过它接收非全局的内存分配策略。"
+      },
+      {
+        "term": "bump allocator（线性/递增分配器）",
+        "explanation": "从预留内存块中按偏移顺序分配，通常不逐项释放，而是在整个 arena 重置时统一回收，适合短生命周期批量对象。"
+      },
+      {
+        "term": "GlobalAlloc",
+        "explanation": "Rust 用于替换或定义进程级全局分配器的接口；它影响默认动态分配，但不能天然表达每个容器或子系统各用不同分配器。"
+      },
+      {
+        "term": "no_std / no_alloc",
+        "explanation": "no_std 指不依赖 Rust 标准库、常用于内核和 embedded；no_alloc 是社区对完全避免动态分配代码风格或 crate 能力的常用称呼。"
+      },
+      {
+        "term": "ambient authority（环境式权限）",
+        "explanation": "指代码无需显式传入能力便可使用全局资源，例如默认全局 allocator；批评者认为这会隐藏资源使用和控制边界。"
+      }
+    ],
+    "context": "Rust 此次稳定的是让标准库集合等类型能够携带自定义 Allocator 的能力，而不再只能依赖 GlobalAlloc（进程级全局分配器）。这与 Zig（一门强调显式资源管理的系统编程语言）将 allocator 普遍传给标准容器的做法相近，但 Rust 还要面对既有 crate API、ownership 与 borrow checker 的兼容约束。讨论所涉的典型领域包括软实时音频、游戏、Web 请求隔离、数据库、VM、内核和 embedded 系统：它们需要控制延迟、碎片、缓存局部性或内存耗尽后的恢复路径。PostgreSQL（关系型数据库）和 Erlang（并发虚拟机语言运行时）拥有多种内部内存域，成为“系统软件需要多分配器”的例证。",
+    "emoji": "⚖️",
+    "sarcastic_question": "为少数实时场景加参数，Rust离C++还远吗？"
+  },
+  "articleSummary": "## 一句话总结\nRust 1.100 终于稳定了自定义分配器 API，这不仅是填补了与 C++ 的功能空白，更让开发者能通过 Bump Allocator、内存记账和特殊对齐分配来精准控制内存的释放时机、用量统计和物理位置。\n\n## 正文\n\n### 十年磨一剑，Rust 1.100 终于把分配器这事儿定了\n\n距离 Rust 1.100 发布已经过去几个月了，但这依然值得回味。经过长达 10 年的拉锯，自定义分配器 API 终于稳定了下来。虽然 `never type` 抢走了不少风头，但对于系统级开发者来说，分配器的稳定才是一个真正的里程碑。这不仅仅是填补了与 C++、Zig 的功能空白，更重要的是，它给了我们解决实际痛点的新工具。现在的 API 还是个 MVP（最小可行产品），但已经足够让我们做很多以前想做却做不了的事情了。\n\n### 用 Bump Allocator 解决 Drop 的性能焦虑\n\nRust 里的 Drop 并不是免费的。以前有人尝试把销毁操作扔到独立线程里去做，但这只是把成本从热路径移走了，并没有消除它。那怎么办？如果你面对的是典型的“突发”场景——比如处理一个 Web 请求，申请一堆内存，处理完直接全部丢弃——Bump Allocator 就是银弹。它的核心思路很简单：预先申请一大块内存（比如 32MiB），每次申请内存时，只要在这个块里移动指针（bump）就行，不需要复杂的元数据维护。这就像 `BufReader` 之于 IO，通过缓冲来减少系统调用的开销。\n\n这种分配器的分配速度极快，几乎就是指针移动加一个计数器的成本。但它的“副作用”反而是优点：释放时不需要逐个释放。因为它不记录单个分配的位置，所以只能整体释放。对于需要构建高度嵌套数据结构的场景，比如构建一个拥有百万个节点的链表，使用 `Box::leak` 配合 Bump Allocator，最后的 `drop(bump)` 几乎是瞬间完成的。这种“一刀切”的释放策略，完美解决了复杂结构 Drop 耗时过长的问题。\n\n### 给分配器装上仪表盘，实现精准的内存记账\n\n解决了“何时释放”，下一个问题是“用了多少”。以前我们很难知道某段代码到底占用了多少内存，现在我们可以通过包装分配器来做记账。原理很简单：在分配时给计数器 `fetch_add`，释放时 `fetch_sub`。这能解决很多实际问题，比如缓存驱逐策略、外部排序时的内存最大化利用，或者给沙箱设置内存上限。文中给出了一个 `AccountedAllocator` 的最小实现，通过 `AtomicUsize` 实时统计内存用量，虽然简单，但足以说明问题。\n\n当然，生产环境里直接用原子操作会有性能开销。作者为此写了一个叫 `thresher` 的 crate。它的设计很巧妙：结合了“本地/线程”计数器和“全局”计数器，每 64KiB 才同步一次，避免了频繁的原子竞争。它最实用的功能是设置阈值回调，比如设定 100MB 的阈值，一旦触发就能自动打印堆栈信息甚至生成堆内存 Profile。这对于排查类似 Logfire 这种 Rust 服务的内存飙升问题非常有效，能让你在内存失控前抓住元凶。\n\n### 栈上分配与强制对齐：极致性能的最后一块拼图\n\n除了控制时间和数量，自定义分配器还能控制“位置”。最典型的应用就是类似 `smallvec` 的策略：小块数据优先在栈上分配，只有溢出了才去堆上申请。文中演示了一个 `SmallStack` 分配器，前 8KiB 直接走栈缓冲区，超过部分才走 `Global`。这种策略能显著减少小对象频繁在堆上分配的开销，对于性能敏感的场景是巨大的优化。\n\n更有意思的是控制内存的对齐。在 Linux 下做高性能 IO 时，如果想绕过内核的 Page Cache 直接读写磁盘（`O_DIRECT`），必须要求内存地址按逻辑块大小（通常是 512 或 4096 字节）对齐。以前这很难处理，现在我们可以实现一个 `BlockAligned` 分配器，强制所有分配都按 4096 字节对齐。这不仅能解决 Kubernetes 中因 Page Cache 导致的 Pod 驱逐问题，也能在自建缓存层时避免双重缓存的开销。自定义分配器的稳定，终于让我们拥有了像 C++ 一样对内存底层细节的掌控力。"
+}
