@@ -1,0 +1,73 @@
+{
+  "id": 50721160,
+  "by": "cobychapple",
+  "title": "Caveling-2-Mini (post-trained/fine-tuned Inkling-2-Mini)",
+  "url": "https://caveman.so/news/introducing-caveling-2-mini",
+  "score": 132,
+  "createdAt": 1796164858,
+  "aiSummary": {
+    "chinese_title": "Caveling-2-Mini声称压缩推理，社区质疑量化、基线与跑分",
+    "discussion_overview": [
+      {
+        "category": "过度思考未必普遍，循环可由上下文触发",
+        "summary": "有用户认为未量化的约 20GB base model 实际上相当直接简洁，写代码注释等 prose 也比 Qwen、DeepSeek 更连贯，并未观察到明显 overthinking。另一种复现说法认为，问题主要与 prompt 和长上下文有关：先让模型解难题，中途切换问题，模型可能回答新问题后又继续推原题。该现象在约 50k 以上 context 中更容易出现，因此不能简单归因于模型的默认推理风格。",
+        "supportid": [
+          "50721975",
+          "50722354",
+          "50724576"
+        ]
+      },
+      {
+        "category": "重度再量化可能破坏模型行为",
+        "summary": "评论认为许多负面体验来自把原本主要面向 NVFP4 的模型重新量化为 Q4 integer；两者位宽相近，文件大小收益有限，却可能额外引入噪声和能力损失。对于会多轮循环计算的模型，这些误差可能在多次 pass 中累积，从而放大异常推理或循环。NVFP4 的硬件兼容性也不理想：Blackwell 才有 native support，Intel 的支持新且不稳定，AMD 往往需以非原生方式运行或转为 MXFP4。",
+        "supportid": [
+          "50722103",
+          "50726471",
+          "50726906",
+          "50726837"
+        ]
+      },
+      {
+        "category": "缺少与原模型低推理档位的直接对照",
+        "summary": "核心质疑是：若目标只是减少思考，应先比较原模型调低 reasoning effort，而不是直接 post-training 一个“少思考”版本。评论指出官方没有给出 Inkling-2-Mini 各 effort level 的公开 benchmark，少量第三方测试也未覆盖 xhigh 等完整档位。还有人认为仅降低 max_tokens 会截断答案，而非让推理更高效，因此需要证明 fine-tuning 的收益超出参数调节和输出长度限制。",
+        "supportid": [
+          "50724195",
+          "50724266",
+          "50725919",
+          "50722458"
+        ]
+      },
+      {
+        "category": "基准宣传和训练披露可信度受质疑",
+        "summary": "项目以 xhigh effort 的成绩比较，被批评是在最容易显得“想太多”的模式下做宣传，戏称为 benchmaxxing。评论称模型在多数 benchmark 上已有 regression，却没有展示与原模型较低 effort 的公平比较；“保留 100.5% accuracy”的表述也因超过 100% 而遭到嘲讽。训练说明被评价为极度缺乏细节，相比之下 Hugging Face 的同类 fine-tune 至少说明了具体做法和动机，因此有人将该项目视为缺少实证的 meme ML 主张。",
+        "supportid": [
+          "50722039",
+          "50722130",
+          "50722458",
+          "50722269",
+          "50723338",
+          "50724715",
+          "50722736"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "量化（quantization）/ 再量化（re-quantization）",
+        "explanation": "将模型权重和计算精度压低以节省显存、存储或提升推理速度；再次转换到不同低精度格式可能引入额外误差。"
+      },
+      {
+        "term": "NVFP4 与 Q4",
+        "explanation": "两种 4-bit 低精度表示；NVFP4 是 NVIDIA 面向低精度浮点推理的格式，Q4 通常指 4-bit integer quantization，二者不能无损互换。"
+      },
+      {
+        "term": "reasoning effort（xhigh 等）",
+        "explanation": "模型控制推理计算量或思考长度的档位；更高档位通常消耗更多 token 和时间，也可能提高部分难题表现。"
+      }
+    ],
+    "context": "Caveling-2-Mini 是在 Inkling-2-Mini（一个可本地运行的小型语言模型）基础上进行 post-training/fine-tuning 的版本，目标显然是减少冗长推理或所谓 overthinking，同时尽量维持能力。争论的前提是原模型本身带有可调的 reasoning effort 档位，因此“训练成少思考”必须与直接降低该参数相比较。讨论还涉及低比特 quantization：模型若原生适配 NVFP4（NVIDIA 的 4-bit 浮点格式），转成常见 Q4 integer 格式可能改变输出质量和循环行为。项目宣传以 9 个文本 benchmark 与 1M long-context benchmark 的 xhigh 成绩佐证，但评论者要求更完整的消融实验、公开训练细节和公平基线。",
+    "emoji": "🧐",
+    "sarcastic_question": "先把原模型调低effort，何必给它做脑叶切除？"
+  },
+  "articleSummary": "## 一句话总结\nCaveling-2-Mini 通过只微调 Attention 层，在保持基础模型 100.5% 准确率的同时，砍掉了 43% 的冗余推理 Token，实现了近两倍的速度提升。\n\n## 正文\n\n### 强迫症式的“过度思考”\n\nThinking Machines 的 Inkling-2-Mini 是个典型的“想太多”的模型。作为一个 26.4B 参数的 MoE 模型，它在数学、编码和工具调用上的表现很扎实，但在 Artificial Analysis 的基准测试中，它消耗的 Token 比平均水平高出 74%。它总是反复检查已经得出的答案，或者在死胡同里打转，导致用户必须翻过几页“思考过程”才能看到最终结果。这种“过度思考”不仅浪费算力，更严重拖慢了响应速度。\n\n### 只改 Attention 的巧妙手术\n\n怎么解决这个问题？Caveling-2-Mini 的做法非常克制。Inkling-2-Mini 的架构比较特殊，Layers 6 到 17 是循环层，权重共享且以 NVFP4/MXFP8 格式存储。如果微调 Experts，就得反量化、训练、再量化，这会引入舍入误差，破坏大部分参数的稳定性。所以团队选择只动 Attention。他们直接以 BF16 精度更新了 168 个 Attention 投影张量，剩下的 1130 个张量——包括 Experts、Router 和 MTP Drafter——保持原样。这样既改变了行为，又完全保留了原有的推理栈和 Speculative Decoding 能力。\n\n### 实战效果：Token 减半，速度翻倍\n\n效果怎么样？在 `xhigh` 努力级别下，Caveling-2-Mini 保留了基础模型 100.5% 的准确率，但推理 Token 减少了 43.1%，平均 TTFA（Time to Finished Answer）提速 1.71 倍。更有意思的是，在它从未训练过的视觉任务上，它保留了 99.3% 的准确率，输出 Token 却减少了 54%。团队做了一个对比实验：让两个模型连续完成两个 Web 游戏开发任务。结果是 Caveling-2-Mini 用了 16.7 万 Token、耗时 19.5 分钟，而原版用了 33.6 万 Token、耗时 41.3 分钟——Token 节省 50%，速度提升 2.12 倍。\n\n### 思维链里的“废话”去哪了\n\n具体看思维链的变化，差异非常直观。在一个简单的网格计数任务中，原版模型在 Thinking 阶段花了 778 个 Token 反复验证示例、在脑子里预演代码。而 Caveling-2-Mini 只用了 48 个 Token（减少了 93.8%）规划思路，然后直接输出答案。两边的最终代码是一样的，但 Caveling 省去了那些冗余的自我博弈。这说明 Post-training 成功移除了重复的自我检查和无效的死循环。\n\n### 两步走训练策略\n\n训练过程分两步。第一步是 On-policy Self-distillation，让模型生成推理过程，用 Reverse-KL 锚点拉向基础模型。简单问题学习精简规则，难题则保持原样，这一步砍掉了约 20% 的 Token。第二步是 Verified Preference Optimization，构建了 534 组偏好对，只选那些两个答案都正确、但推理过程更短的样本。这一步让 Token 削减量翻倍，达到了 43.1%。这里有个关键点：必须确保短答案是正确的，否则模型就会学会“为了短而短”，甚至提前终止正确推理。\n\n### 按需选择“努力程度”\n\n模型保留了 Effort Control 机制。在 `xhigh`（0.99）模式下，数学、科学和硬核编码任务表现稳定，MRCR 长上下文测试甚至从 71.2% 提升到了 83.1%。在 `low`（0.2）模式下，虽然通用任务表现接近原版，但在竞赛数学和硬编码任务上有明显掉点，比如 LiveCodeBench v6 只保留了 91.0% 的准确率。所以，该快则快，该慢则慢，用户需要根据任务类型选择合适的努力级别。\n\n### 无缝替换的 Drop-in 方案\n\n部署上，Caveling-2-Mini 是个完美的 Drop-in 替换。它使用相同的 vLLM 栈、Tokenizer 和 Chat Template，甚至模型名称都只需要改一行命令。对于那些不需要模型“想破头”的日常任务，直接换上这个“精简版”，就能在不牺牲准确率的前提下，换来立竿见影的速度提升。"
+}
