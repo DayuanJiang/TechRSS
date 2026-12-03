@@ -1,0 +1,113 @@
+{
+  "id": 50736464,
+  "by": "cpach",
+  "title": "Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so forth",
+  "url": "https://lists.zx2c4.com/pipermail/wireguard/2026-December/009817.html",
+  "score": 726,
+  "createdAt": 1796247613,
+  "aiSummary": {
+    "chinese_title": "WireGuard谨慎筹备后量子 v2：PSK 隐身优势与 SSH 暴露面之争",
+    "discussion_overview": [
+      {
+        "category": "后量子迁移应采用独立、保守的协议演进",
+        "summary": "评论者赞赏 WireGuard 不仓促宣称“已经 PQ 安全”，而是倾向于为后量子密码学另行设计 WireGuard v2，避免在现有简洁协议中堆叠多算法协商。这种路线延续了 WireGuard 以小型、可审计实现为优先的设计理念，也被认为比由 AI agent 推动的大规模即时改造更可信。对于具体算法，大家普遍接受 hybrid key exchange，例如 X25519MLKEM768，以同时保留传统与后量子路径；但也有人担忧 PQC 算法尚未经历足够长期考验，主张保留多种困难问题的组合。",
+        "supportid": [
+          "50737488",
+          "50738853",
+          "50739904",
+          "50739263",
+          "50740109",
+          "50740502",
+          "50737206"
+        ]
+      },
+      {
+        "category": "WireGuard 的静默握手降低公网暴露面，SSH 仍需纵深防御",
+        "summary": "WireGuard 对未经认证的数据包不响应，外部扫描者无法仅凭端口确认服务存在；初始握手需要服务器公钥的 hash，而不是 PSK 本身。这一“Silence is a Virtue”设计还使未认证流量难以触发状态或动态内存分配，因此可天然缓解一类 DoS 与 OOM 风险。相比之下，SSH 必须在认证前处理并回应连接，因而暴露更多代码和配置面；regreSSHion（CVE-2024-6387）及配置失误被举为风险例子。反方指出 OpenSSH 长期安全记录很强，不能把“WireGuard 更小、更难扫描”直接等同于“公开 SSH 已被证明不安全”，及时更新、禁用弱认证和正确配置仍能使 SSH 风险可控。",
+        "supportid": [
+          "50737304",
+          "50741440",
+          "50741892",
+          "50737361",
+          "50737647",
+          "50738793",
+          "50739949",
+          "50737324",
+          "50737454"
+        ]
+      },
+      {
+        "category": "“security through obscurity”不等于密码学密钥保密",
+        "summary": "围绕 WireGuard 的不可探测性，评论区激烈争论它是否属于 security through obscurity。一派认为安全本就是提高攻击成本的连续谱，隐藏服务、端口变化和网络内部信息都能作为 defense in depth 的一层，类似伪装不能替代装甲却能减少被击中的机会。另一派强调 Kerckhoffs's principle：现代密码学假定算法、实现和设计均可公开，安全性必须只依赖高熵密钥；端口号、source IP allowlist 或 port knocking 一旦被旁路监听便失去秘密性。较折中的结论是，流量层面的隐藏可阻挡批量扫描和自动化攻击，但不能替代可量化密码保证，也不能抵抗能够观察合法流量的定向攻击者。",
+        "supportid": [
+          "50737347",
+          "50737730",
+          "50737956",
+          "50738371",
+          "50738196",
+          "50739640",
+          "50738127",
+          "50737694"
+        ]
+      },
+      {
+        "category": "PSK 带来后量子兜底，但密钥分发与规模化管理困难",
+        "summary": "WireGuard 的 PresharedKey 是与 peer public key 分离的对称密钥，需在协议外安全分发；它混入既有密钥交换，可使攻击者即使攻破非对称部分仍须攻破 256-bit ChaCha20 对称保护。PSK 并不负责让 WireGuard 的首包“隐身”，但可为量子威胁提供额外保护；若只考虑 Grover's algorithm，256-bit 对称密钥通常仍被认为具有充足余量。实际障碍在于设备配对、遗失设备撤销和初始引导：小规模可经既有 VPN、SSH、控制台或离线介质配置，规模扩大后每对节点独立 PSK 会产生 N(N-1)/2 个密钥，往往需要代理或自动化控制平面。PSK 本身也不自动提供 forward secrecy，因此有人提议轮换密钥或链式对称秘密，但这又会引入同步失败和状态恢复问题。",
+        "supportid": [
+          "50739783",
+          "50737723",
+          "50738243",
+          "50738458",
+          "50737779",
+          "50738792",
+          "50740109",
+          "50737514",
+          "50737881"
+        ]
+      },
+      {
+        "category": "生态应用期待自动获得 PQ 能力，但客户端维护受质疑",
+        "summary": "不少用户希望 Tailscale 这类基于 WireGuard 的 mesh VPN 自动吸收后量子升级，而不是自行管理底层加密和密钥；已有回复指出其新版已采用 ML-KEM-768。也有人将服务放在 tailnet 内，或选择 iroh 等已提供 post-quantum handshake 的网络项目，以减少自建 WireGuard gateway 的迁移工作。与此同时，WireGuard 的 iOS/macOS 客户端多年未更新被批评为维护不足，尤其在自动连接和易用性方面；其他用户则反馈官方客户端虽朴素但稳定，或转用功能更多的 WG Tunnel。讨论认为 Apple 的发布限制、FOSS 项目的资源不足及可靠共同维护者难寻，可能共同造成移动端优先级较低。",
+        "supportid": [
+          "50737405",
+          "50742067",
+          "50737106",
+          "50738434",
+          "50740219",
+          "50739981",
+          "50740558"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "PSK（Pre-Shared Key，预共享密钥）",
+        "explanation": "通信双方预先通过协议外渠道共享的对称秘密；WireGuard 可将其混入公钥握手，作为额外的密码保护层。"
+      },
+      {
+        "term": "PQC（Post-Quantum Cryptography，后量子密码学）",
+        "explanation": "旨在抵抗未来量子计算攻击的密码算法体系，重点替代易受 Shor's algorithm 威胁的 ECC 和 RSA 等公钥算法。"
+      },
+      {
+        "term": "ML-KEM",
+        "explanation": "NIST 标准化的基于格密码的密钥封装机制，常与 X25519 等传统密钥交换组合成 hybrid handshake。"
+      },
+      {
+        "term": "hybrid key exchange（混合密钥交换）",
+        "explanation": "在同一次握手中结合传统公钥算法与后量子算法；任一路径仍安全时，目标是维持会话密钥安全。"
+      },
+      {
+        "term": "forward secrecy（前向保密）",
+        "explanation": "长期密钥日后泄露时，过去已记录的会话仍不能被解密的性质；静态 PSK 单独使用通常不自然提供它。"
+      },
+      {
+        "term": "Kerckhoffs's principle（柯克霍夫原则）",
+        "explanation": "密码系统应假定算法和实现公开，只有密钥必须保密；它用于区分密码学安全与依赖隐藏设计细节的 security through obscurity。"
+      }
+    ],
+    "context": "WireGuard 是一个强调代码小、固定密码套件和简洁配置的开源 VPN 协议，现行设计使用 Curve25519 等椭圆曲线密码学（ECC）进行认证和密钥协商，并以 ChaCha20 保护数据。量子计算若能实际运行 Shor's algorithm，可能削弱 ECC 等非对称密码，因此该项目正审慎研究包含后量子算法的独立 WireGuard v2，而非在原协议中不断增加算法协商。现有 WireGuard 已可选用 PSK（预共享对称密钥），它能在双方可安全分发密钥时提供对非对称算法失效的额外缓冲，但不能免除密钥管理成本。讨论也关联到 OpenSSH（广泛使用的远程登录服务）认证前攻击面、Tailscale（建立在 WireGuard 上的组网服务）以及 ML-KEM（NIST 标准化后量子密钥封装机制）的实际部署。",
+    "emoji": "🛡️",
+    "sarcastic_question": "量子机未到，先靠换端口和沉默保命？"
+  },
+  "articleSummary": "## 一句话总结\n面对 AI 带来的潜在密码学威胁，WireGuard 作者 Jason Donenfeld 确认正在开发 v2 协议以支持后量子密码学，并建议现阶段用户利用 Pre-shared Key 机制进行防御。\n\n## 正文\n\n### AI 带来的新变量：密码学不再高枕无忧\n最近互联网上关于 AI 数学能力突破可能影响密码学安全的讨论很热闹，Jason Donenfeld 也注意到了。他发这封邮件的核心目的很明确：WireGuard 项目组已经在关注事态发展，并且正在规划应对方案。这不是空穴来风，文中引用的 NSA 公告就是风向标，说明行业巨头已经在推动向后量子密码学（PQC）过渡。对于开发者来说，这意味着我们习以为常的非对称加密基石，可能面临新的挑战。\n\n### 现阶段的“止血”方案：Pre-shared Key\n那现在该怎么办？Jason 给出了一个立即可用的方案：使用 WireGuard 现有的 256-bit Pre-shared Key (PSK) 功能。这招很巧妙，如果你能通过离线安全渠道预共享这个 Key，安全性就不再依赖非对称加密原语，而是落在了破解 256-bit ChaCha20 密钥上。只要对称加密没被攻破，隧道就是安全的。如果无法离线交换，也可以在现有隧道内运行多种 PQ 密钥交换，把结果填入 PSK 槽位。据说已经有 VPN 提供商在这么干了，这是一个务实的过渡方案。\n\n### 长远的解法：WireGuard v2 已在酝酿中\n当然，这只是权宜之计，真正的重头戏是 WireGuard v2。Jason 透露他已经开始调研协议升级。但他也很明确地划了界限：这不是邀请大家在邮件列表里搞“全民设计”，而是通知大家“事情正在搞”。WireGuard 一直的设计哲学就是“版本化加密”，当旧原语不再安全，我们就升级版本、 rollout 新软件。这种机制保证了协议的敏捷性，坏了就修，修了就升，这是软件工程的标准动作。\n\n### 难题在于：优雅与安全的博弈\n不过，Jason 也很坦诚地指出了挑战：想用现有的 PQ 密码学原语设计出像 WireGuard v1 那样优雅的协议，非常难。当年的 ECC（椭圆曲线加密）处于一个非常完美的“人体工学甜点”——性能好、体积小、设计优雅。现在要迁移到 PQ 原语，这个甜点没了，我们得接受新原语带来的复杂性。虽然挑战巨大，但 Jason 的态度很坚决：密码分析在进步，WireGuard 也会跟着进步。对于开发者而言，我们需要做好准备，迎接一个可能稍显“笨重”但更安全的 WireGuard v2。"
+}
