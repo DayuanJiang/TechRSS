@@ -1,0 +1,88 @@
+{
+  "id": 50751970,
+  "by": "bobbitybobob",
+  "title": "Unmodified 748B DeepSeek-v4.1-Flash on one RTX 4090",
+  "url": "https://axel-labs.com/research/deepseek-v4-1-flash-on-one-rtx-4090",
+  "score": 151,
+  "createdAt": 1796333414,
+  "aiSummary": {
+    "chinese_title": "单 RTX 4090 跑未量化 748B DeepSeek，实为 468GiB RAM 的昂贵内存卸载",
+    "discussion_overview": [
+      {
+        "category": "标题淡化整机成本与硬件条件",
+        "summary": "评论者指出，这并非仅靠一张 RTX 4090，而是依赖 AMD EPYC 9534 服务器 CPU 和约 468GiB 常驻主内存。12 通道 DDR5 ECC Registered RAM、服务器主板、CPU、GPU 和 SSD 合计，按当前市场价估算可达 3 万至 3.5 万美元。EPYC 平台通常只支持 Registered DIMM，因此不能简单换成更便宜的普通 DDR5。有人认为这确实把成本从 NVIDIA GPU 转移到 RAM，但标题应明确这一前提。",
+        "supportid": [
+          "50752344",
+          "50752444",
+          "50752332",
+          "50753170",
+          "50753885",
+          "50752982"
+        ]
+      },
+      {
+        "category": "速度成绩有条件，实用性仍受质疑",
+        "summary": "项目方澄清，78.76 tok/s 来自一段较长 SVG 任务；18 个短篇 prose/code 请求平均仅为 42.81 tok/s。该引擎开启了 DSpark speculative decoding，数字统计的是最终提交给客户端的 output tokens，而非单纯模型步进速度。128K-token retrieval 测试的 time to first token 达到 196.9 秒，说明高吞吐不等同于低交互延迟。部分人仍认可 40+ tok/s 对此规模模型很可观，另一些人则认为实际体验常会退化至每 token 数秒，或缺少与上下文长度相关的完整测试。",
+        "supportid": [
+          "50752569",
+          "50752527",
+          "50752814",
+          "50754341",
+          "50753042",
+          "50754151",
+          "50752759"
+        ]
+      },
+      {
+        "category": "RAM/NVMe 卸载的带宽与预取难题",
+        "summary": "讨论认为，把权重放入大量 RAM 并经 PCIe 传给 GPU，是先界定性能上限的合理路径，但不代表能轻易压缩到 128GB RAM 或 NVMe。NVMe/PCIe 5.0 设备的节能唤醒逻辑会让首次读取出现约 100–200μs 的爬升延迟，随后才回落到约 10–20μs，容易造成 token 生成卡顿。可用 LRU 将高频 experts 留在 VRAM 和 RAM 中改善性能，也有人提出预测未来 token 所需 experts、提前加载的思路。评论普遍认为，若不能减少 GPU stall 并优化 disk-to-RAM-to-GPU 调度，NVMe offloading 才是更贴近普通本地部署的难关。",
+        "supportid": [
+          "50753354",
+          "50754067",
+          "50753079",
+          "50754052",
+          "50752952"
+        ]
+      },
+      {
+        "category": "替代硬件、量化与模型结构影响",
+        "summary": "有人拿统一内存的 Mac Studio 作比较，认为其内存带宽较高，整机价格接近该 EPYC+RAM+4090 方案，可能更适合本地 inference。另一类方案是使用量化模型：有用户在 RTX 5090、64GB RAM 和 NVMe 上以 UD-IQ1_M 取得 65–85 tok/s，并完成 LiveCodeBench v6 的 30/33 题，但这不能与未量化权重直接等同。DDR5 相比 DDR4、更多内存通道都会显著影响 RAM 卸载吞吐，解释了多 GPU 却仅有 40 tok/s 的案例。DeepSeek 的 context 体积相对小，百万 token context 约低于 1GB，因而长上下文增加的内存流量可能小于权重和 routed experts 本身；这与某些 context 可接近模型权重体积的模型不同。",
+        "supportid": [
+          "50753839",
+          "50754492",
+          "50754338",
+          "50752557",
+          "50752574",
+          "50752759",
+          "50754151"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "RAM offloading（内存卸载）",
+        "explanation": "将放不进 GPU VRAM 的模型权重或 experts 放在系统 RAM，需要时经 PCIe 传入 GPU，以较低 GPU 成本运行大模型。"
+      },
+      {
+        "term": "NVMe offloading",
+        "explanation": "进一步把模型数据放在 NVMe SSD 上并按需读取；容量便宜，但存储延迟、PCIe 传输和预取失败会导致 GPU 等待。"
+      },
+      {
+        "term": "speculative decoding（投机解码）",
+        "explanation": "先由较小的 drafter 快速提出多个候选 token，再由主模型验证，以提高最终确认 token 的生成吞吐。"
+      },
+      {
+        "term": "experts（MoE 专家）",
+        "explanation": "Mixture-of-Experts 模型中的多个子网络；每个 token 只路由激活部分专家，因此可通过缓存和预取降低权重搬运量。"
+      },
+      {
+        "term": "KV cache",
+        "explanation": "Transformer 推理中缓存历史 token 的 Key/Value 状态；上下文越长，KV cache 占用和读写流量通常越大。"
+      }
+    ],
+    "context": "DeepSeek-v4.1-Flash 是一个约 748B 参数的大型 MoE 模型；原帖演示以未修改的 FP8 权重，在单张 RTX 4090 上进行本地推理。实际方案由 Axel Labs（开发本地私有长期上下文 agent 的团队）构建，使用 AMD EPYC 9534（支持 12 通道 DDR5 的服务器 CPU）和 468.1GiB 主内存，把大量模型数据保留在 RAM、按需供给 24GB VRAM 的 RTX 4090。争论的核心是“单 GPU”是否掩盖了昂贵服务器内存与 CPU 的成本，以及 decode 吞吐、time to first token 和不同 prompt/上下文长度之间不能互相替代。该研究目标是让 Axel（面向长期持久上下文的本地 agent）在用户自有硬件上私密运行，而非通过量化缩小模型；其推理引擎目前仍为 closed-source。",
+    "emoji": "🤨",
+    "sarcastic_question": "把半台服务器藏进标题，单4090就算成功？"
+  },
+  "articleSummary": "## 一句话总结\nAxel Engine 仅凭单张 RTX 4090 和 468GB 系统内存，就在未量化的情况下跑起了 748B 参数的 DeepSeek-V4.1-Flash，解码速度达到了 78 tok/s。\n\n### 核心挑战：把 748B 模型塞进消费级硬件\n大多数人都觉得在单机上跑全量 748B 模型是天方夜谭，毕竟模型文件就有 510GB。Axel 团队偏不信邪，他们想验证一件事：如果大部分权重不得不放在系统内存里，到底能达到多快的推理速度？测试环境非常硬核：一张 24GB 显存的 RTX 4090，搭配一颗 AMD EPYC 9534 CPU。结果令人咋舌，引擎只占用了 468.1 GiB 的主机内存，就成功加载了官方发布的 FP8 + MXFP4 原始精度权重，完全没有重新量化。\n\n### 惊人的吞吐量：画一只骑车的鹈鹕\n为了测出真实性能，他们让模型生成一个复杂的 SVG 动画——一只背着 RTX 4090 骑自行车的鹈鹕。模型在 91.61 秒内生成了 6,862 个 token。算下来，解码阶段平均速度高达 78.76 tok/s，即使算上首 token 的 4.5 秒延迟，端到端速度也有 74.91 tok/s。这个速度意味着生成过程是实时的，视频录制的画面就是原始速度，没有任何加速处理。\n\n### 长上下文检索：大海捞针也不慢\n光跑得快还不够，实际业务场景往往需要处理超长上下文。团队做了第二个测试：输入一份 127,993 token 的合成工程日志，让模型找出分布在开头、中间和结尾的三个特定数值。开启 thinking 模式后，模型精准返回了所有三个数值。虽然首 token 延迟增加到了 196.90 秒（毕竟要在 128k 上下文中找东西），但后续解码速度依然维持在 59.69 tok/s，总耗时 199.95 秒。\n\n### 为什么非要自己造轮子？\n你可能会问，为什么要花大力气做这个引擎？这源于他们对 AI Agent 未来形态的判断。他们构建的 Mynd 系统需要长期记忆和深度理解，这意味着 Agent 的上下文可能极长，且需要频繁回溯历史信息。这种工作负载对硬件提出了奇怪的要求：既要能容纳海量数据，又要能快速响应。现有的通用架构很难同时满足“存得下”和“跑得快”，所以他们决定从模型、软件到硬件（Axel Engine）进行垂直整合。\n\n### 架构设计的底层逻辑\n这里有个关键洞察：模型的注意力模式决定了它需要读取上下文的哪些部分，而数据存放的位置（显存 vs 内存）和传输距离，直接决定了响应速度。既然权重大部分在系统内存，Axel Engine 的核心优化必然在于如何高效调度数据传输，尽量减少 GPU 等待数据的时间。这不仅仅是写个推理框架那么简单，而是设计一种新的计算架构，让模型稀疏注意力机制的特性与硬件层级完美配合。\n\n### 下一步：把成本打下来\n这次演示更像是一个技术验证基线，证明了单机私有化部署超大模型是可行的。但 468GB 内存的服务器成本依然高昂。团队的下一步计划很务实：测试更低成本的 DDR4 系统，看看在更便宜的硬件上，首 token 延迟和解码速度会牺牲多少。他们想找到那个性价比的黄金平衡点，让“拥有一台能跑 748B 模型的机器”不再是梦。"
+}
