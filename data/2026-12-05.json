@@ -3,7 +3,7 @@
   "total_feeds": 92,
   "success_feeds": 83,
   "total_articles": 2509,
-  "filtered_articles": 12,
+  "filtered_articles": 13,
   "articles": [
     {
       "title": "Premium: The Applied Digital Files",
@@ -25,6 +25,25 @@
       "rank": 1
     },
     {
+      "title": "The GradScaler implosion: how filtered-out NaN gradients became NaN weights",
+      "title_zh": "GradScaler 的隐藏陷阱：有限梯度如何毁掉你的权重",
+      "link": "https://www.gilesthomas.com/2026/12/gradscaler-implosion-nans-from-filtered-nans",
+      "pub_date": "2026-12-04T18:00:00.000Z",
+      "summary": "## 一句话总结\nPyTorch 的 `GradScaler` 在极端情况下会误判：它跳过了无效的 NaN 梯度更新，却对看似正常的有限梯度执行了反缩放操作，导致权重瞬间“内爆”变成 NaN。\n\n## 正文\n\n### 以为是防溢出，结果权重莫名全变成 NaN\n作者在训练一个 Weight-tied 模型时遇到了怪事。他原本以为 PyTorch 的 Automatic Mixed Precision (AMP) 工具里的 `GradScaler` 会过滤掉所有非有限梯度，也就是那些 NaN 或 inf。按理说，如果梯度是 NaN，优化器就会跳过这一步，权重应该安然无恙。但他发现，虽然训练确实崩了，权重的值竟然直接变成了 NaN，而不是保持在上一次更新的状态。这就很诡异了：如果梯度被过滤了，权重怎么会变？难道是权重数值慢慢累积溢出了？\n\n### 排查数据：不是慢慢累积，而是一步“内爆”\n为了搞清楚真相，作者加了个钩子，记录每一步模型参数的 L2 norm。他原本预期看到参数 norm 值稳步上升直到溢出，结果图表显示的情况完全不同：参数 norm 在训练初期虽然增长，但后来已经趋于稳定。然而，到了第 17186 步，所有参数的 norm 值在同一瞬间突然跳变到了 NaN。这说明不是累积溢出，而是某个具体的更新步骤出了大问题。\n\n### GradScaler 的核心逻辑：走钢丝般的平衡术\n要理解这个问题，得先搞懂 `GradScaler` 到底在干什么。在 FP16 混合精度训练中，梯度值往往很小，容易发生下溢直接变成 0。为了防止这种情况，`GradScaler` 会在反向传播前把 Loss 放大 S 倍，算出梯度后再除以 S 还原。核心逻辑就像是在走钢丝：如果发现梯度出现 inf/NaN（上溢），说明 S 太大了，就把它缩小；如果连续 N 步都没出问题，就试着把 S 调大一点，防止下溢。这是一个动态寻找最佳缩放因子的过程。\n\n### 致命的“盲区”：它看不见下溢，只能看见上溢\n问题就出在这个机制的不对称性上。`GradScaler` 能轻易检测到上溢，因为梯度会变成 inf 或 NaN；但它检测不到下溢，因为下溢只是把很小的非零数变成了 0，这在计算看来是“合法”的。所以，如果模型状态很差，导致梯度全是 0（下溢了），`GradScaler` 会误以为“这一步很完美，没有任何 inf/NaN”，于是它就会放心地执行 `optimizer.step()`。更糟糕的是，因为之前检测到“没问题”，它可能还会在 `update()` 阶段继续增大缩放因子 S，导致恶性循环。\n\n### 真相大白：零梯度除以大缩放因子\n回到作者的案例，真相是这样的：模型在某个时刻陷入了糟糕的状态，导致计算出的梯度发生了下溢，全部变成了 0。此时 `GradScaler` 检查梯度，发现全是有限值（0 也是有限值），于是判定“安全”。紧接着，它执行反缩放操作：梯度除以缩放因子 S。如果此时 S 恰好很大（比如默认的初始值 65536 或更大），而梯度是 0，结果还是 0。这看起来没问题？不，关键在于如果模型状态已经极其不稳定，某些微小的非零梯度可能被错误地缩放，或者配合优化器的动量项，导致权重更新步长异常。在作者遇到的极端情况中，这种看似“安全”的更新直接将权重推向了数值崩溃的边缘。\n\n### 并非 Bug，而是模型崩溃的信号\n作者最后强调，这其实不算 PyTorch 的 Bug。`GradScaler` 的设计初衷是处理正常的梯度数值范围问题，而不是拯救一个已经彻底崩坏的模型。当模型陷入梯度全为 0 或极度发散的状态时，训练本身就已经没救了。`GradScaler` 只是在执行它的既定逻辑：既然没看到 inf/NaN，那就更新权重。所以，如果你看到权重突然变成 NaN，不要怪 `GradScaler` 没拦住，这通常是你的模型架构、超参数或数据流早就出了问题的信号。",
+      "source_name": "gilesthomas.com",
+      "score": 17,
+      "depth": 9,
+      "novelty": 8,
+      "category": "ai-ml",
+      "keywords": [
+        "GradScaler",
+        "AMP",
+        "NaN",
+        "PyTorch"
+      ],
+      "rank": 2
+    },
+    {
       "title": "Pluralistic: Regulating, fast and slow (04 Dec 2026)",
       "title_zh": "监管与竞争：政策执行的快与慢",
       "link": "https://pluralistic.net/2026/12/04/quick-fixes/",
@@ -41,7 +60,7 @@
         "privacy",
         "anticircumvention"
       ],
-      "rank": 2
+      "rank": 3
     },
     {
       "title": "Conjugacy class sizes",
@@ -60,7 +79,7 @@
         "S3",
         "finite groups"
       ],
-      "rank": 3
+      "rank": 4
     },
     {
       "title": "Why Did Big Pharmaceutical Companies Abandon Antibiotics?",
@@ -79,7 +98,7 @@
         "drug development",
         "antimicrobial resistance"
       ],
-      "rank": 4
+      "rank": 5
     },
     {
       "title": "I Have Post-Quantum Depression",
@@ -98,7 +117,7 @@
         "RSA",
         "Anthropic"
       ],
-      "rank": 5
+      "rank": 6
     },
     {
       "title": "Visualizing post-quantum key sizes",
@@ -116,7 +135,7 @@
         "key size",
         "visualization"
       ],
-      "rank": 6
+      "rank": 7
     },
     {
       "title": "The death star that blew up IBM’s hard drive business",
@@ -135,7 +154,26 @@
         "failure analysis",
         "75GXP"
       ],
-      "rank": 7
+      "rank": 8
+    },
+    {
+      "title": "Datasette in WebAssembly using Datasette Lite (Datasette Advent Day 4)",
+      "title_zh": "Datasette Lite：浏览器中运行的 Python 数据工具",
+      "link": "https://simonwillison.net/2026/Dec/4/datasette-lite/",
+      "pub_date": "2026-12-04T23:34:10.000Z",
+      "summary": "Datasette Lite 利用 WebAssembly 和 Pyodide 技术将服务端 Python 应用 Datasette 完整移植到浏览器中运行，无需后端服务器即可处理和可视化数据。用户可通过 URL 参数直接加载 CSV 文件、安装插件，并使用 Datasette 的完整功能集进行数据探索。文章演示了加载纽约松鼠普查数据集并使用 datasette-maplibre 插件在地图上可视化的案例。该方案适合快速原型验证、离线数据分析以及无需部署服务器的轻量级数据处理场景。",
+      "source_name": "simonwillison.net",
+      "score": 7,
+      "depth": 3,
+      "novelty": 4,
+      "category": "tools",
+      "keywords": [
+        "Datasette",
+        "WebAssembly",
+        "Pyodide",
+        "browser"
+      ],
+      "rank": 9
     },
     {
       "title": "Gadget Review: Emergency Radio + Solar + Hand Crank = DAB376BT ★★★⯪☆",
@@ -154,7 +192,7 @@
         "solar charger",
         "hand crank"
       ],
-      "rank": 8
+      "rank": 10
     },
     {
       "title": "Icewind Dale",
@@ -173,7 +211,42 @@
         "CRPG",
         "Interplay"
       ],
-      "rank": 9
+      "rank": 11
+    },
+    {
+      "title": "Talk Python: Hello Python 3.15, now we can use 3.11",
+      "title_zh": "Simon Willison 上 Python 播客聊 3.15 新特性",
+      "link": "https://simonwillison.net/2026/Dec/4/talk-python/",
+      "pub_date": "2026-12-04T23:54:46.000Z",
+      "summary": "",
+      "source_name": "simonwillison.net",
+      "score": 4,
+      "depth": 2,
+      "novelty": 2,
+      "category": "other",
+      "keywords": [
+        "Python",
+        "podcast",
+        "Simon Willison"
+      ],
+      "rank": 12
+    },
+    {
+      "title": "November sponsors-only newsletter",
+      "title_zh": "Simon Willison 十一月赞助者通讯",
+      "link": "https://simonwillison.net/2026/Dec/4/november/",
+      "pub_date": "2026-12-04T18:48:52.000Z",
+      "summary": "",
+      "source_name": "simonwillison.net",
+      "score": 4,
+      "depth": 2,
+      "novelty": 2,
+      "category": "other",
+      "keywords": [
+        "newsletter",
+        "sponsors"
+      ],
+      "rank": 13
     }
   ]
 }
