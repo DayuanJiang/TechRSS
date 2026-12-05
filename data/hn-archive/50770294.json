@@ -1,0 +1,101 @@
+{
+  "id": 50770294,
+  "by": "tukHelix",
+  "title": "What broke when I enabled PQC for Git and SSH",
+  "url": "https://nordlenord.github.io/my-shared-notes/?id=f86ed9e6f4ac17225617717a5a14255f",
+  "score": 133,
+  "createdAt": 1796449214,
+  "aiSummary": {
+    "chinese_title": "为 Git/SSH 启用 PQC 暴露 Apple/Ubuntu 工具链滞后与迁移边界",
+    "discussion_overview": [
+      {
+        "category": "Apple/Ubuntu 预装工具陈旧导致兼容问题",
+        "summary": "评论者认为，问题核心并非 PQC 本身不可用，而是 Apple 和 Ubuntu 随系统提供的软件版本老旧、支持周期不足。macOS 用户常以 Homebrew 安装新版工具并调整 PATH，从而绕过系统自带二进制文件；这种做法也意味着环境来源容易混杂。有人指出“稳定”不等于长期安全维护，Apple 的发布与 EOL 节奏使旧版本逐渐成为负担。macOS 仍附带 Bash 3.2 也被作为例子，其长期停留旧版被归因于 Apple 对 GPLv3 的规避。",
+        "supportid": [
+          "50770916",
+          "50771776",
+          "50771862",
+          "50770649",
+          "50770838",
+          "50770865"
+        ]
+      },
+      {
+        "category": "PQC 覆盖的是传输握手，不等于 Git 全链路已量子安全",
+        "summary": "Git 的网络传输可走 SSH 或 HTTPS，因此密钥交换实际发生在底层协议：SSH 建连会协商临时 session key，HTTPS 则依赖 TLS。评论给出的 GitHub TLS 1.3 输出仍显示 x25519，意味着其 HTTPS 路径尚未启用 PQ key exchange；相比之下，GitHub 的 SSH 路径已可见 ML-KEM。Git commit 的 GPG 或 SSH 签名并不进行 key exchange，而是依赖 Git 外部的 PKI/签名密钥体系。对于 Git 正迁移的 SHA-256，也有人强调它主要充当内容校验与对象标识，而当前量子迁移重点是公钥交换和认证，不是已被证实失效的 hash 或 AES。",
+        "supportid": [
+          "50771060",
+          "50771627",
+          "50771131",
+          "50771384",
+          "50771080",
+          "50771238",
+          "50772133",
+          "50772526"
+        ]
+      },
+      {
+        "category": "YubiKey 签名便利性与 PQC 密钥轮换",
+        "summary": "一名用户用 YubiKey（硬件安全密钥）中的 GnuPG signing/auth subkeys 签署 Git commit，并通过支持 SSH 的 gpg-agent 为 Git push/pull 认证，还把该能力转发到无头 Linux 主机。由于 YubiKey 尚不支持 post-quantum keys，该用户计划让密钥定期轮换、过期，并追踪整套系统所用的 PQ cryptography。频繁触摸硬件令牌被认为不适合 AI agent 高产提交的工作流，但 YubiKey 的 PIN、GPG 密码与缓存可降低操作频率，触摸策略也可配置或关闭。另一种安全意见认为，AI 生成的提交不应立即由个人密钥背书，应先人工审查，或只在最终 merge commit 签名。",
+        "supportid": [
+          "50771722",
+          "50771865",
+          "50772150",
+          "50771886",
+          "50772390"
+        ]
+      },
+      {
+        "category": "PQC 迁移是否构成个人开发者商机",
+        "summary": "评论总体认为学习 cryptography 和 PQC 值得，但近期并没有突发到足以制造“淘金热”的新变化：PQC 已有约十年的研究与工程积累。实际需求较可能落在扫描、审计、升级、测试和部署等 sysadmin 工作，而大量组织会让现有供应商完成升级，简单场景甚至只是更新软件包并重新生成 SSH key。也有人指出，普通用户和小企业未必能有效使用 AI 或理解迁移细节，因此基础技术服务仍可收费，类似当年为本地企业安装 Y2K 补丁。学习路径上，建议从 Simon Singh 的《The Code Book》等偏历史和开发者友好的材料入门，再逐步学习带更多数学内容的 cryptography 教材。",
+        "supportid": [
+          "50770831",
+          "50771037",
+          "50770855",
+          "50771147",
+          "50770852",
+          "50770868",
+          "50770985",
+          "50771812",
+          "50771459"
+        ]
+      },
+      {
+        "category": "OpenSSH 的 PQC 认证实现进展",
+        "summary": "评论提到一个实现 `ssh-mldsa87-p384` 及证书格式的 OpenSSH PR，认为它预示着 post-quantum SSH authentication 的推进。讨论随即澄清，OpenSSH 的正式开发并不以 GitHub 为主，而是在 OpenBSD 的 CVS 仓库及邮件列表中进行，另有 Git 和 Got 镜像。该 PR 位于核心开发者的个人 GitHub 仓库，因此被视为接近官方开发方向，但仍不等于已发布功能。这个背景说明，SSH 的 PQC 支持既包括已落地的 key exchange，也包括仍在演进的身份认证和证书格式。",
+        "supportid": [
+          "50771084",
+          "50771339",
+          "50771416",
+          "50771449"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "PQC（Post-Quantum Cryptography）",
+        "explanation": "后量子密码学：设计为抵抗未来大规模量子计算机攻击的密码算法与迁移方案。"
+      },
+      {
+        "term": "key exchange（密钥交换）",
+        "explanation": "通信双方在连接建立时协商共享会话密钥的过程；SSH 和 TLS 都需要它来保护传输内容。"
+      },
+      {
+        "term": "ML-KEM",
+        "explanation": "NIST 标准化的后量子密钥封装机制，用于在 SSH 等协议中建立抗量子攻击的共享密钥。"
+      },
+      {
+        "term": "YubiKey",
+        "explanation": "可保存私钥、执行签名或认证的 USB/NFC 硬件安全密钥，常与 GnuPG、SSH 配合使用。"
+      },
+      {
+        "term": "GPG / gpg-agent",
+        "explanation": "GnuPG 是 OpenPGP 加密与签名工具；gpg-agent 可代管私钥操作，并可提供 SSH 认证代理功能。"
+      }
+    ],
+    "context": "PQC（后量子密码学）迁移旨在防范量子计算机利用 Shor 算法破解 RSA、ECC 等传统公钥密码；现实中的重点是逐步替换 SSH、TLS 的密钥交换和身份认证算法。Git 本身是版本控制格式，远程操作的加密安全主要取决于 Git over SSH 所用的 OpenSSH，或 Git over HTTPS 所用的 TLS，而 commit 签名则是另一套外部 GPG/SSH 签名机制。文章讨论启用 PQC 后的故障，评论将原因指向 macOS、Ubuntu 等操作系统预装工具链的版本和打包策略，而不是单一 Git 缺陷。GitHub 等托管平台也可能在 SSH 与 HTTPS 两条访问路径上采用不同的 PQC 部署进度，使“已启用 PQC”只能代表部分链路。",
+    "emoji": "🔐",
+    "sarcastic_question": "换个密钥就量子安全，系统旧到何时？"
+  },
+  "articleSummary": "无法获取正文内容，无法生成摘要。"
+}
