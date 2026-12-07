@@ -1,0 +1,98 @@
+{
+  "id": 50762611,
+  "by": "rusbus",
+  "title": "If you use Tokio, you should override the default allocator",
+  "url": "https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/",
+  "score": 122,
+  "createdAt": 1796661014,
+  "aiSummary": {
+    "chinese_title": "Tokio 服务应替换默认 allocator：可改善碎片与吞吐，但需按负载实测",
+    "discussion_overview": [
+      {
+        "category": "生产服务常因 allocator 改善内存表现",
+        "summary": "多位开发者称，Rust 网络服务上线后 RSS 会持续上升，排查数天也找不到真正的 memory leak；改用 jemalloc 后，内存会周期性归还给 OS。解释是 glibc malloc 的 heap fragmentation 可能使空闲 chunk 无法组成可归还的连续页，这些内存仍在 free list 中，因此 profiling 不会报泄漏。对于高并发 Web 服务，评论者普遍建议至少把 jemalloc 与系统 allocator 对比一次；Windows 默认 heap 的扩展性也被认为尤其不足。",
+        "supportid": [
+          "50800260",
+          "50798735",
+          "50800151",
+          "50797814",
+          "50798895"
+        ]
+      },
+      {
+        "category": "jemalloc、mimalloc 与 snmalloc 没有通用赢家",
+        "summary": "评论者认为替换 allocator 的收益高度依赖具体负载，而非 Tokio 自动保证。有人在并发构造 ZIP 并上传 S3 的项目中发现 snmalloc 几乎将吞吐翻倍且降低 CPU；另一些测试则显示 mimalloc 的 Tokio 延迟较 jemalloc 更好。文章所引结果略偏向 mimalloc 的单线程性能和 jemalloc 的多线程性能，因此应针对自身请求大小、线程模型和分配模式 benchmark。实际选型还受发布维护影响：mimalloc 的 Rust crate 版本滞后且维护不足，可能需要直接 vendor 上游实现。",
+        "supportid": [
+          "50798500",
+          "50797868",
+          "50798153",
+          "50796846",
+          "50797574"
+        ]
+      },
+      {
+        "category": "Rust async 有语言语法，但没有内置 event loop",
+        "summary": "面向 Go 开发者的解释指出，Rust 的 async fn 会编译成 state machine，并通过 Future trait 的 poll() 推进执行；开发者理论上可手动循环 poll。标准库提供 async/await 的基础机制，却不附带 event loop、reactor 或统一 runtime，因此 Tokio 等 crate 负责调度、I/O 和唤醒。这样做是为了兼容 bare-metal、无 allocator、单线程非 Send 任务及多线程任务等相互冲突的需求，但代价是 runtime 生态兼容性复杂。Embassy 等 embedded runtime 被举为不同需求的例子，不过也有人批评早期零分配 runtime 曾不得不依赖接近 UB 的技巧。",
+        "supportid": [
+          "50798528",
+          "50798622",
+          "50798555",
+          "50799681",
+          "50798763",
+          "50800428"
+        ]
+      },
+      {
+        "category": "默认策略与应用边界存在分歧",
+        "summary": "Rust 曾在 2019 年前默认使用 jemalloc，后来改为系统 allocator，以便系统编程用户获得可预测、符合平台预期的行为，而不是语言替用户猜测性能需求。评论者认为，小型 coreutils 式 CLI 更适合系统 allocator，因为启动更快、binary 更小；并非每个因依赖而使用 Tokio 的项目都是性能关键服务器。反方则认为 Rust 的价值不只在速度：Send/Sync、Option/Result、sum types 和 typestate 能在编译期拦截 data race、nil、非法状态转换及混淆 ID 等问题。另有人提醒 jemalloc 可能令 use-after-free 更易利用，尽管纯 safe Rust 可大幅缩小该风险，FFI 依赖仍可能带入 unsafe 缺陷。",
+        "supportid": [
+          "50797764",
+          "50798176",
+          "50797363",
+          "50797814",
+          "50798210",
+          "50797629",
+          "50798395"
+        ]
+      },
+      {
+        "category": "生态可发现性与技术写作的受众之争",
+        "summary": "部分读者认为标题和正文应先解释 Tokio，否则不熟悉 Rust 生态的人难以理解 allocator 建议。另一方认为原文来自 dial9-rs（面向 Tokio 程序的 in-flight profiler）开发者，目标读者本来就是 Tokio 用户；Tokio crate 的下载量也表明它并非小众项目。作者后来补充了 glossary，显示短定义或链接能以很低成本兼顾新读者。讨论还延伸到 Rust 初学者难以辨认 Tokio、Serde 等“标准选择”，以及搜索结果可能优先展示无人维护 crate 的问题。",
+        "supportid": [
+          "50796880",
+          "50798220",
+          "50797224",
+          "50797882",
+          "50798474",
+          "50798541"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "allocator（内存分配器）",
+        "explanation": "负责处理程序的 malloc/free 请求、复用空闲内存并决定何时向操作系统归还内存的组件；其策略会影响吞吐、延迟和 RSS。"
+      },
+      {
+        "term": "jemalloc",
+        "explanation": "一种面向高并发的通用内存分配器，通过 arenas、线程缓存和大小分级等机制降低锁竞争与内存碎片。"
+      },
+      {
+        "term": "mimalloc",
+        "explanation": "Microsoft 开源的高性能内存分配器，常被用于替代系统 allocator；实际表现需随线程数和分配模式测试。"
+      },
+      {
+        "term": "Future / poll()",
+        "explanation": "Rust async 的底层抽象：Future 表示尚未完成的异步计算，runtime 反复调用 poll() 使其推进、挂起或完成。"
+      },
+      {
+        "term": "heap fragmentation（堆碎片）",
+        "explanation": "空闲内存被分散在已分配块之间，虽可供以后复用，却难以合并成可交还给 OS 的页，因而看似内存持续增长。"
+      }
+    ],
+    "context": "Tokio 是 Rust（一种强调内存安全与零成本抽象的系统编程语言）中最常用的异步 runtime，提供任务调度、网络 I/O 和事件循环；Rust 的 async/await 语法本身并不绑定它或任何内置 runtime。原文来自 dial9-rs（用于分析 Tokio 程序在途任务的 profiler）相关开发者，主张生产网络服务不应盲从 Rust 当前的系统 allocator，而应测试 jemalloc、mimalloc 或 snmalloc 等替代品。争论的技术背景是 glibc malloc 等系统分配器在高并发、频繁分配释放场景下可能出现碎片和不积极归还页，导致 RSS 像泄漏一样增长；Rust 曾默认采用 jemalloc，后为可预测的平台行为改回系统 allocator。Rust 1.100 稳定了 allocator_api（让库和应用更细粒度指定分配器的 API），也使按请求绑定 arena（批量释放的区域分配器）等设计更具可行性。",
+    "emoji": "🧠",
+    "sarcastic_question": "默认 allocator 连空闲内存都舍不得还给 OS？"
+  },
+  "articleSummary": "## 一句话总结\n在多线程 Tokio 服务中，默认的系统内存分配器会导致严重的锁竞争，替换为 `jemalloc` 即可大幅降低延迟。\n\n## 正文\n\n### 生产环境的性能数据竟然比基准测试还差\n作者团队基于 Tokio 搭建了一个高并发 Rust 服务，用于处理结构化数据。奇怪的是，生产环境中的序列化与反序列化耗时，远超本地基准测试的数据。为了排查问题，他们专门上线了一个 \"identity operation\"（空操作）接口，只做反序列化、空逻辑、序列化三步。结果显示，服务端 P50 延迟竟然达到了 Java 系统客户端延迟的 9 倍以上。要知道，`ion-rs` 的解析速度理论上只比 Java 慢 2.3 倍，这中间巨大的性能缺口显然另有元凶。\n\n### 火焰图里的 \"宽塔\" 暴露了真正的瓶颈\n为了搞清楚时间都花哪去了，作者利用 `dial9` 工具在生产环境抓取了 CPU 火焰图。这一看不要紧，原本以为应该是主力的 `ion_rs` 解析逻辑只占了很小一部分，反而是 `malloc`、`free`、`clone` 和 `drop` 形成了巨大的 \"宽塔\"。数据显示，约 63% 的采样点都在执行 `clone` 或 `drop`，60% 的采样点卡在内存分配函数上。这种内存管理函数占比极高的现象，是典型的内存分配器竞争特征。\n\n### 跨线程释放内存是性能杀手\n为什么内存分配会成为瓶颈？核心原因在于现代分配器的实现机制。虽然分配器通常有线程本地缓存以加速操作，但当对象在一个线程分配、却在另一个线程释放时，开销就大了。释放线程必须与拥有该内存的线程进行同步，这往往涉及锁竞争或原子操作。Tokio 的 work-stealing 调度器加剧了这一问题：任务在线程间频繁迁移，导致对象往往不在分配它的线程上被释放。此外，这还会引发 CPU 缓存行在核心间来回跳动的开销，甚至产生 False Sharing。\n\n### glibc 默认分配器在多线程下 \"扛不住\"\n为了验证猜想，作者构建了一个合成负载，对比了 `glibc`（默认）、`jemalloc` 和 `mimalloc`。实验数据非常直观：当对象在同一线程分配和释放时，三者差距不大；一旦涉及跨线程释放，`glibc` 的吞吐量直接暴跌至 `jemalloc` 的 1/2.5。原因在于 `glibc` 的线程缓存太小，且在持有锁时还会进行内存块合并操作，这在高并发场景下简直是灾难。相比之下，`jemalloc` 和 `mimalloc` 针对多线程场景做了专门优化，使用 Slab 分配策略，避免了合并开销。\n\n### 两行代码换来延迟减半\n既然病因明确，治疗方案就很简单了：替换全局分配器。作者在代码中引入 `tikv-jemallocator`，仅两行代码的改动，效果立竿见影。在生产环境实测中，P50 延迟从约 20ms 降至 9ms，P99 从约 49ms 降至 28ms，整体降幅超过 40%。如果你的 Rust 服务也是多线程且频繁分配堆内存，不要犹豫，检查一下火焰图，如果看到 `malloc` 的宽塔，直接换掉默认分配器通常是性价比最高的优化手段。"
+}
