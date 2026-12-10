@@ -1,0 +1,129 @@
+{
+  "id": 50807851,
+  "by": "LaurensBER",
+  "title": "Surviving the RAMpocalypse: swap, zram and zswap on Linux",
+  "url": "https://blog.bosscher.ch/posts/linux_memory_hierarchy/",
+  "score": 240,
+  "createdAt": 1796877015,
+  "aiSummary": {
+    "chinese_title": "RAM 涨价下的 Linux swap、zram 与 zswap：省内存还是制造卡死？",
+    "discussion_overview": [
+      {
+        "category": "zram 与 zswap 被频繁混淆，适用条件不同",
+        "summary": "多条评论指出，zram 是把压缩后的页面作为 RAM 内的 swap device，本身不提供磁盘后备；zswap 则是磁盘 swap 前的压缩缓存，缓存满后应回写到磁盘。有人把 Fedora 上加载 LLM 后系统失控归咎于 zswap，其他人纠正其实际默认配置是 zram，因此不存在可继续腾挪到磁盘的空间。观点倾向于：已有磁盘 swap 时，zswap 更适合保留近期页面并把冷页落盘；只用 zram 则可能早早塞满冷数据，在下一波内存压力中把活跃页换到磁盘。Arch 的安装方式也被用作例子：支持的 kernel 可默认启用 zswap，但 archinstall 是否创建 swap 又是另一回事。",
+        "supportid": [
+          "50833571",
+          "50833827",
+          "50834512",
+          "50836885",
+          "50835793",
+          "50836958",
+          "50837304"
+        ]
+      },
+      {
+        "category": "swap 能救急，也可能演变为 thrashing",
+        "summary": "一派认为 swap 的理想用途是停放很少访问的 cold pages，让物理 RAM 留给文件缓存或活跃工作集；当工作集本身超过 RAM 时，频繁换入换出就会显著恶化延迟。评论者尤其警告 swap thrashing 往往比直接 OOM kill 更糟：内存泄漏时机器可能失去响应，管理员甚至无法登录终止膨胀进程；禁用 swap 反而能让 OOM killer 迅速杀掉故障进程并触发 watchdog。也有人基于经验称小而接近写满的 swap 更容易抖动，较大的 swap 较缓和，但这并非经过测量的通用结论。另有 Proxmox 容器案例显示，每个 LXC 增加仅 256MB swap 后，单个 Immich 进程失控不再拖垮整机，说明少量 swap 也可作为隔离和缓冲手段。",
+        "supportid": [
+          "50835226",
+          "50835659",
+          "50837275",
+          "50835804",
+          "50834942"
+        ]
+      },
+      {
+        "category": "压缩后直接写盘的内核设计仍受限",
+        "summary": "有内核开发者认为 Linux 的 swap 虽整体可靠，但还不能把已在 RAM 中压缩的页面直接以紧凑形式写入磁盘，这限制了压缩、分层 swap 和动态后备空间的潜力。反对意见指出，swap 的基本单位是 page；若每个压缩页仍占一个完整 4KiB 磁盘块，磁盘 I/O 并未减少，而将多个压缩页打包又会让按页读取、映射和随机访问变复杂。支持者则认为 CPU 通常比 SSD 快，压缩可减少写入字节，且应区分预先回收冷页和严重内存压力两种情境。讨论还提到 virtual swap space、zswap 改进和为 CoW 文件系统 bcachefs 支持 swapfile 的工作，目标是实现更灵活的 swap tiering、RAID 与后备空间管理。",
+        "supportid": [
+          "50834898",
+          "50835181",
+          "50835272",
+          "50835857",
+          "50836140",
+          "50838573",
+          "50834700"
+        ]
+      },
+      {
+        "category": "Linux swap 的可靠性获跨平台比较辩护",
+        "summary": "针对“Linux 不擅长 swap”的判断，有评论以 Zig CI 的跨系统运行经验反驳：Linux 在低内存下的实际可靠性优于其使用过的 FreeBSD、NetBSD、OpenBSD 和 Windows。举例称 FreeBSD 可能因换出速度不够而过早 OOM，NetBSD 在 page-out 时还需分配内存而可能死锁，OpenBSD 重度换页时可能 livelock，Windows 甚至可能在充足 pagefile 下 OOM 并留下异常 kernel 状态。这些情形据称常需强制断电恢复，而 Linux 的 swap 在相同测试中可持续工作。该立场并不否认 Linux 仍可改进，只是强调批评应区分架构上限与现实中的故障恢复能力。",
+        "supportid": [
+          "50835141",
+          "50835204",
+          "50835464"
+        ]
+      },
+      {
+        "category": "默认 tmpfs、zram 与内存统计使排障困难",
+        "summary": "评论者认为 OOM 并不总是应用显式占满 RAM：tmpfs、container overlay、VM、浏览器、桌面环境、GPU GTT、slab 泄漏和 memory fragmentation 都可能导致 `top` 看不到的压力。`/proc/meminfo` 的字段存在重叠或遗漏，尝试将 AnonPages、Cached、Slab、KernelStack 等相加时无法还原总 RAM，因而 `free`、Task Manager 等工具的“已用内存”也容易被误读。对发行版将 `/tmp` 挂到 tmpfs 的批评尤为强烈：持续向 `/tmp` 写入可把桌面换出并长时间冻结，而 systemd 的 tmpfs 与 zram 默认上限都可能按 RAM 的一半设置，理论上合计吞掉全部内存。建议包括记录 sysstat、atop 或 netdata 指标，限制 tmpfs，将关键桌面和服务以 cgroups 的 MemoryLow、MemorySwapMax 等机制保护，并优先修复高内存应用。",
+        "supportid": [
+          "50834333",
+          "50836547",
+          "50836853",
+          "50835467",
+          "50835117"
+        ]
+      },
+      {
+        "category": "应用生命周期管理与软件膨胀才是根因争议",
+        "summary": "有人主张桌面 OS 应像 Android 和 iOS 一样向应用提供 suspend/resume callback，使应用保存少量状态、丢弃可重建内容，而非由内核盲目按页换出。反驳认为移动端之所以可行，是 OS 强制生命周期并会杀掉不配合的应用；最耗内存的浏览器、Electron 和 WebView 应用恰恰最不可能正确实现这套机制。手机上的实际体验也被拿来质疑：4GB 设备频繁 OOM 后，浏览器私密标签和其他应用往往仍会丢失状态、从头启动。另一些评论把压力归因于 Electron、Snap、VM、Docker 等造成的高常驻内存和共享 `.so` 库失效，认为 zswap 只能缓解症状，无法替代低内存、原生的软件设计。",
+        "supportid": [
+          "50835965",
+          "50836615",
+          "50836145",
+          "50836234",
+          "50836177",
+          "50836456",
+          "50838264"
+        ]
+      },
+      {
+        "category": "RAM 价格上升与 AI/HBM 产能挤占",
+        "summary": "讨论的现实前提是 RAM 价格上涨，促使 16GB、32GB 甚至 128GB 用户重新研究压缩和 swap，而非立即升级硬件。有人分享为开发机启用 zstd zswap、扩展 Ubuntu swapfile 后，16GB Framework 笔记本可避免 OOM 并保持流畅；也有人后悔没有在价格上涨前购买更大容量套件。关于成因，评论将焦点放在 AI 对 HBM 的需求：HBM 与 DDR/GDDR 同属 DRAM 产业链并竞争制造能力，但 HBM 单位容量消耗更多资源且利润更高，因此普通 DDR 供应被挤压。对于 LLM 推理，系统 RAM 也不能完全替代 GPU VRAM：能完整装入 VRAM 的模型更快，跨主机内存卸载的方案未必实用。",
+        "supportid": [
+          "50833387",
+          "50833486",
+          "50837101",
+          "50835736",
+          "50835761",
+          "50836721"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "zram",
+        "explanation": "Linux 的内存压缩块设备，常被配置为 swap；数据留在 RAM 中，不天然具有磁盘后备。"
+      },
+      {
+        "term": "zswap",
+        "explanation": "位于磁盘 swap 前的压缩缓存；先在内存压缩保存页面，空间不足时可回写到底层磁盘 swap。"
+      },
+      {
+        "term": "swap thrashing",
+        "explanation": "工作集超过 RAM 后，系统持续在 RAM 与 swap 间换入换出，I/O 饱和并导致整体交互近乎停滞。"
+      },
+      {
+        "term": "OOM killer",
+        "explanation": "Linux 在无法满足内存分配时选择并终止进程的机制，用于避免系统完全耗尽内存。"
+      },
+      {
+        "term": "tmpfs",
+        "explanation": "以内存为主要存储介质的临时文件系统；文件可被换出，但大量写入会直接制造内存压力。"
+      },
+      {
+        "term": "cgroups",
+        "explanation": "Linux 用于按进程组限制和管理资源的机制，可设置内存保护、swap 上限等策略。"
+      },
+      {
+        "term": "HBM",
+        "explanation": "High Bandwidth Memory，高带宽堆叠 DRAM，常用于 AI 加速器；利润和需求上升会影响普通 DRAM 产能分配。"
+      }
+    ],
+    "context": "原文在普通 RAM 涨价的背景下解释 Linux 如何用磁盘 swap、zram（内存压缩 swap 设备）和 zswap（磁盘 swap 前的压缩缓存）延缓 OOM。争论的关键在于三者不是同义词：zram 若无磁盘后备，压缩空间耗尽后仍会陷入内存压力；zswap 则依赖可用的底层 swapfile 或 swap partition。现代 Linux 发行版还常将 `/tmp` 配为 tmpfs（内存临时文件系统），再叠加容器、浏览器、VM 和 GPU 驱动的隐性占用，使内存问题难以仅凭常规监控工具判断。AI 对 HBM（面向加速器的高带宽内存）的大量需求被认为挤占了 DRAM 制造资源，因此软件压缩与换页策略从边缘调优变成了现实的硬件替代方案。",
+    "emoji": "😵",
+    "sarcastic_question": "把半数 RAM 交给 zram，卡死算优化吗？"
+  },
+  "articleSummary": "## 一句话总结\n面对内存不足，别只盯着传统的磁盘 Swap，现代 Linux 提供了 Zram 和 Zswap 这两种更聪明的内存压缩机制，能让你在不买新内存条的情况下“变”出更多可用空间。\n\n### 内存不仅仅是那一根 RAM 条\n很多开发者习惯把内存看作一个单一的整体，其实 Linux 眼里的内存分很多种“页”。最关键的区别在于：File pages（文件页）和 Anonymous pages（匿名页）。文件页背后有文件撑腰，内存紧时直接丢弃或回写文件就行；而匿名页（程序的堆、栈）没地方去，必须靠 Swap 才能挪出内存。如果你把 Swap 关了，Linux 就像被绑住了一只手，只能眼睁睁看着内存耗尽，触发 OOM Killer 强杀进程。这时候，与其抱怨内存不够，不如给 Linux 一双更好的“鞋”。\n\n### 为什么大家谈 Swap 色变？\n老一辈开发者“谈 Swap 色变”是有原因的。以前内核算法不行，硬盘还是慢速的机械盘，一旦开始 Swap，系统就要忍受毫秒级的磁盘寻道延迟，卡顿个几分钟是常事。但现在的内核早已改头换面，有了 5.8 的回收机制重构和 6.1 的多代 LRU 算法，加上 NVMe SSD 的普及，Swap 的延迟痛点已经大幅缓解。现在的 Swap 不该被看作“急救内存”，而应该被视为 Linux 内存管理的常规工具——它负责把不常用的匿名页挪个地儿，给真正需要内存的进程腾出空间。\n\n### Zram：把内存当压缩包用\nZram 的思路很直接：既然磁盘慢，那就在 RAM 里划一块地儿做 Swap 设备，顺便把数据压缩一下存进去。现代 CPU 压缩速度极快，哪怕是 ARM Cortex-A55 这种小核，压缩一个 4 KiB 的页也就几微秒。通常能获得 2-3 倍的压缩比，相当于把 8 GB 的内存“扩容”了。但天下没有免费的午餐，Zram 的代价是 CPU 占用和不可预测的延迟。如果系统负载很高，频繁的压缩解压缩会让 CPU 不堪重负，导致系统响应变慢。所以，Zram 虽好，但更适合对延迟不敏感的桌面场景，数据库服务器这种追求稳定性的场景就要慎重了。\n\n### Zswap：更聪明的“缓存”策略\nZswap 的设计比 Zram 更精巧。它不是一个独立的 Swap 设备，而是躲在磁盘 Swap 前面的一个压缩缓存池。当内核要换出页面时，Zswap 先把它们压缩存进内存池（默认最大占内存 20%），只有池子满了，才把最冷的数据扔给磁盘。这种架构的好处是：最近换出的页面还在内存里，访问快；真正冷的数据才下盘。对于那种跑完一个任务跑下一个的批处理场景，Zswap 简直完美——上一个任务留下的内存垃圾会被自动清理到磁盘，给新任务腾出空间。\n\n### 显存也能拿来凑数？\n如果你的显卡显存（VRAM）平时闲着没事干，也可以拿来当 Swap 用。这在笔记本上尤其有意义，特别是那些 BIOS 锁死、强行划走一大块内存给核显的情况。虽然通过 MTD、vramfs 或 nbd-vram 等工具能把显存挂载为 Swap，但这属于“高度实验性”玩法。最尴尬的是，万一显存不够用了，显卡驱动可能会去抢系统内存，结果把依赖显卡驱动的进程给卡死了，甚至导致系统冻结。除非你真的内存紧缺且愿意折腾，否则还是当个新奇玩意儿看看就好。\n\n### 到底该怎么选？\n既然选项这么多，怎么组合才是最优解？核心原则是：**Zram 和 Zswap 不要同时开**。因为 Zswap 会拦截所有换出操作，如果后面接的是 Zram，数据会被压缩两次，纯属浪费算力。对于手持设备或单板机（SD 卡太慢且易损耗），直接上 Zram，别用磁盘 Swap；对于带 NVMe 的笔记本或台式机，Zswap 加磁盘 Swap 是更稳妥的选择，既保证了热数据的访问速度，又有了冷数据的兜底空间。简单说，Zram 适合“穷”，Zswap 适合“富”（有快 SSD），选对了工具，就能在内存紧缺的“末日”里活下来。"
+}

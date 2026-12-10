@@ -1,0 +1,87 @@
+{
+  "id": 50831338,
+  "by": "wondersky",
+  "title": "Cisco Secure Email Gateway: unauthenticated root RCE under active exploitation",
+  "url": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-esa-code-inj-8zUTerfW",
+  "score": 147,
+  "createdAt": 1796863213,
+  "aiSummary": {
+    "chinese_title": "Cisco Secure Email Gateway遭在野未认证 root RCE，半年内第四起高权限漏洞",
+    "discussion_overview": [
+      {
+        "category": "“Secure”品牌与Cisco安全信誉遭嘲讽",
+        "summary": "评论者指出，Cisco 邮件产品在不足一年内已出现第四个 root 级问题，并列举了 CVE-2025-20393、CVE-2026-76461 和 CVE-2026-76519。产品名称中的“Secure”因此成为主要讽刺对象，被戏称为“Open Relay Gateway”“Email Shell Service”或“Secure RCE as a Service”。不少人认为购买 Cisco 仍主要是品牌惯性，而非产品实际安全性或可用性。还有观点认为，安全厂商反复交付此类缺陷，比遭外部蓄意植入后门更难堪。",
+        "supportid": [
+          "50831601",
+          "50832049",
+          "50832392",
+          "50834360",
+          "50832422",
+          "50833835",
+          "50831615",
+          "50832112",
+          "50832668"
+        ]
+      },
+      {
+        "category": "攻击面设计失守：不可信SMTP输入直达root执行",
+        "summary": "漏洞描述显示，攻击者无需认证，只要发送在特定 SMTP headers 中藏有代码的构造邮件，就可能在设备底层操作系统以 root 权限执行任意命令。评论者强调，这类设备的职责恰恰是接收和过滤可疑 SMTP 流量，因此将邮件头解析链变成代码执行入口尤其荒谬。有人怀疑实现中可能存在类似对输入使用 eval() 的危险模式，尽管讨论中没有给出源码证据。评论还把它与 Barracuda 的 CVE-2023-2868、OpenBSD smtpd 的 CVE-2020-7247 及早期 SMTP DEBUG 滥用相提并论，认为邮件系统反复重现输入处理导致的远程执行问题。",
+        "supportid": [
+          "50834100",
+          "50831692",
+          "50832101",
+          "50832316",
+          "50832494",
+          "50834388"
+        ]
+      },
+      {
+        "category": "漏洞定级与既有硬编码凭据问题",
+        "summary": "有人认为 CVSS 仅给这类未认证 root RCE 6.5 分，无法准确表达其对暴露在网络边界的邮件网关的实际风险。讨论也回顾了 CVE-2026-76461：FMC Web interface 中内置低权限账户的 static credentials 可让未认证攻击者登录并查看敏感数据。评论者认为，网络与安全厂商在 2026 年仍保留 hard-coded passwords 十分失职，并讽刺这类开发或验证遗留配置可能未在上线前清除。当前漏洞虽不是硬编码凭据，但被视为同一产品线长期缺乏安全工程纪律的又一表现。",
+        "supportid": [
+          "50832656",
+          "50831659",
+          "50831813",
+          "50832196",
+          "50833966"
+        ]
+      },
+      {
+        "category": "LLM、扫描与固件归档正在扩大漏洞发现能力",
+        "summary": "针对“大型漏洞如何被发现”的疑问，有评论指出该漏洞公告称其由 Cisco 的 internal security scanning 发现，说明厂商自身也能够借助自动化审计定位问题。多位参与者认为，互联网连接设备的 firmware 长期被提取和归档，如今可被更系统地分析；fuzzing、代码审计和 LLM 也降低了搜索成本。实际经验分享称，用 GitHub Copilot 驱动 Claude 审计私有代码库，数分钟内就发现了可获 shell access 和 SQL injection 的 HTTP 问题；但也有人提醒 LLM 会放弃无进展路径，需要 harness 持续驱动。总体担忧是，大量旧有缺陷会先被更快地挖出，局面恶化一段时间后才可能转向以 sandboxing、memory-safe languages 等机制限制漏洞后果。",
+        "supportid": [
+          "50832419",
+          "50832567",
+          "50833081",
+          "50832516",
+          "50832685",
+          "50832518",
+          "50832747",
+          "50833038"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "RCE（Remote Code Execution）",
+        "explanation": "远程代码执行漏洞；攻击者可经网络让目标系统执行其提供的代码或命令，若以 root 运行则通常意味着设备可被完全接管。"
+      },
+      {
+        "term": "SMTP headers",
+        "explanation": "SMTP（Simple Mail Transfer Protocol，邮件传输协议）邮件头中的元数据字段，如发件人、路由和扩展字段；网关必须将其视为不可信输入。"
+      },
+      {
+        "term": "hard-coded/static credentials",
+        "explanation": "硬编码或静态凭据，指被固定写入软件、设备或内置账户中的用户名和密码；一旦泄露或未移除，攻击者可绕过正常认证。"
+      },
+      {
+        "term": "LLM harness",
+        "explanation": "用于编排和持续驱动 Large Language Model 的自动化框架，可让模型循环阅读代码、执行工具、验证假设和继续审计。"
+      }
+    ],
+    "context": "Cisco Secure Email Gateway 是部署在组织邮件入口处、负责过滤 SMTP 邮件和恶意内容的安全网关设备。本次公告所述缺陷允许未认证远程攻击者通过含有恶意代码的特定 SMTP headers 注入代码，并以 underlying operating system 的 root 权限执行命令，且已处于 active exploitation 状态。讨论将其放在 Cisco 邮件和网络安全产品近年来多次高权限漏洞的背景下，其中 CVE-2026-76461 涉及 FMC（Firepower Management Center，Cisco 安全设备管理平台）Web interface 的静态凭据。评论者也关注自动化安全扫描、fuzzing（通过大量异常输入触发缺陷的测试方法）与 LLM 代码审计如何使封闭式固件和企业软件中的历史漏洞更容易被批量发现。",
+    "emoji": "🚨",
+    "sarcastic_question": "连恶意邮件头都能root执行，网关究竟在守谁？"
+  },
+  "articleSummary": "## 一句话总结\nCisco Secure Email Gateway 的 Anti-Spam 引擎爆出最高危的未认证 Root RCE 漏洞，且已处于主动攻击状态，攻击者仅需发送一封精心构造的邮件即可接管系统。\n\n### 邮件头解析逻辑的致命疏忽\n这次漏洞（CVE-2026-131530）的根源在于 Cisco AsyncOS 的 Anti-Spam 引擎。问题出在邮件头解析逻辑的保护机制不足。说白了，攻击者不需要登录，也不需要用户点击链接，只要发送一封包含恶意代码的 SMTP 邮件头，邮件经过设备扫描时，代码就会被执行。最要命的是，执行权限直接是底层操作系统的 Root。Cisco 虽然给漏洞评分为 Critical，但也特别说明这是由一系列 Medium 级别的弱点串联导致的，最终形成了完整的 Root 提权攻击链。\n\n### 影响范围与版本排查\n受影响的是所有运行 Anti-Spam 引擎版本低于 3.13.3-118 的 Cisco Secure Email Gateway（物理和虚拟设备均包含）。有意思的是，Cisco Secure Email Cloud Gateway 的用户不需要操心，因为官方已经自动完成了修复。对于自建机房的运维人员，排查方法很简单：在 CLI 下执行 `antispamstatus ironport` 或 `antispamstatus multiscan`。如果显示的版本号低于 3.13.3-118，那就是中招了。\n\n### 攻击痕迹与取证困境\n怎么判断有没有被黑？可以在 CLI 用 `grep \"System Security\" system_logs` 命令查日志。如果看到 \"Suspected compromise indicator was found\" 这种字眼，基本可以判定失陷。但这里有个棘手的问题：既然攻击者拿到了 Root 权限，他们完全有能力清除日志、隐藏痕迹。所以 Cisco 也提醒，光看设备日志不够，还得结合防火墙和网络日志，查查有没有异常的外联流量或数据上传行为。\n\n### 修复无需重启，但集群环境需警惕\n修复方案倒是出奇的简单，甚至不需要重启设备。核心思路就是把 Anti-Spam 引擎升级到 3.13.3-118 及以上版本。开了自动更新的用户不用管，没开的在 CLI 敲一行 `antispamupdate ironport force` 就能强制更新。但如果你用的是虚拟设备且确认被入侵了，别想着打补丁了事。Cisco 强烈建议直接丢弃旧虚拟机，重新部署，重建配置，并立刻轮换所有凭证和密钥。特别是集群环境，因为 SSH 集群通信密钥可能已泄露，攻击者能借此横向移动，必须把集群里所有成员都重置才算安全。"
+}
