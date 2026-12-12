@@ -1,0 +1,113 @@
+{
+  "id": 50860580,
+  "by": "rowbin",
+  "title": "Cosmopolitan v5.0.0",
+  "url": "https://github.com/jart/cosmopolitan/releases/tag/5.0.0",
+  "score": 258,
+  "createdAt": 1797032414,
+  "aiSummary": {
+    "chinese_title": "Cosmopolitan v5：单文件便携、errno 修复与自带 libc 的边界",
+    "discussion_overview": [
+      {
+        "category": "自带 libc 的收益与代价",
+        "summary": "评论者认为“bring your own libc”能让应用更彻底地控制运行环境：可在 CI 中随机化时钟以提前暴露 Y2038 问题，移除非线程安全接口和 locale，并计划随机化文件描述符、审计 getenv 使用。自维护的 Musl 还可加入 BTI、CFI 等硬化措施，因此比依赖宿主 libc 更容易系统性消除一类错误。反面是这并不轻松：现有 Cosmopolitan Libc 的字符串函数在真实数据分布下未必足够快，DNS、allocator、汇编和 unwinding 都可能需要补丁。macOS 和 GNU/Linux 的 loader、TLS、dlopen 与系统 libc 深度耦合，也使这种跨平台实现不可避免地依赖额外适配或宿主 libc。",
+        "supportid": [
+          "50861276",
+          "50862137",
+          "50863421",
+          "50862360",
+          "50863021",
+          "50861317",
+          "50861462",
+          "50861676"
+        ]
+      },
+      {
+        "category": "单文件可部署的实际价值",
+        "summary": "最受欢迎的能力是把程序、资源乃至辅助工具封装成一个可直接复制运行的原生文件，而不是要求目标机器预装依赖。有人将 6.4MB 的 ANSI C 与 Lua 编写的 coding agent 用 scp 部署到任意系统，也有人在仅有 512MB RAM 的老旧或特殊硬件上使用它。v5 可从内置 ZIP 文件系统执行嵌入的二进制；在 Linux 上借助 memfd 可不落盘运行，进一步方便携带完整工具链或应用。实践案例包括 portable Python、SSH client、嵌入 Blink 虚拟机的 Linux 工具，以及把复古游戏模拟器和 Web server 打成一个 USB 可携带文件。",
+        "supportid": [
+          "50862942",
+          "50863320",
+          "50862480",
+          "50861619",
+          "50861683",
+          "50861667",
+          "50860928"
+        ]
+      },
+      {
+        "category": "v5 稳定性与语言生态期待",
+        "summary": "v5 将 errno 值改为常量，移除了此前为 C/C++ switch case 特设的兼容机制；这被视为 Rust 支持的重要障碍得到清除。部分人认为此次版本多为细小修复而非激进改动，恰好说明项目已足够稳定，值得首次尝试。讨论还期待 GraalVM（JVM 多语言运行时）支持，让 JVM 语言重新获得无需传统运行时的跨平台交付方式。另一方面，便携 shared library、与 Linux 库互链接，以及类似 Maven Central 的已编译库分发仍是尚未解决的生态缺口。",
+        "supportid": [
+          "50861523",
+          "50861094",
+          "50862224",
+          "50860913",
+          "50861726",
+          "50863321",
+          "50861003",
+          "50861965",
+          "50862197"
+        ]
+      },
+      {
+        "category": "移动平台不是把文件塞进 ZIP 就够了",
+        "summary": "有人设想既然 APK 和 IPA 都以 ZIP 为基础，Cosmopolitan 的 ZIP 可读可执行文件或许能同时成为 Android、iOS 安装包。反驳意见指出，移动系统在运行原生代码之前就会执行 sandbox、code signing 和安装包规则检查，文件格式相似并不能绕过平台安全模型。Android 允许较容易地 sideload 自签名应用，但 iOS 的 sideload 条件更苛刻，即使技术上可行也不是普通单文件部署体验。因而 Cosmopolitan 的核心优势仍更适合桌面与服务器上的“复制一个文件就运行”。",
+        "supportid": [
+          "50861598",
+          "50862921",
+          "50863307",
+          "50862846"
+        ]
+      },
+      {
+        "category": "LLM 降低试用门槛，但安全承诺受质疑",
+        "summary": "一些使用者表示，LLM 可以承担陌生 C、C++ 或构建细节，使他们更愿意用 Cosmopolitan 编写一次即可到处运行的工具，例如可移植的 Haskell interpreter 和临时替换 nginx 的极简 HTTP server。支持者将原生执行、部署成本低和跨平台性视为 LLM 时代的组合优势。质疑者指出，用 HTTP/1.0 或替换服务器并不天然避开利用操作系统 primitive 的漏洞，而且没有 TLS 的服务对多数场景难以接受。提出者则限定用途为个人临时分享文档和媒体，而非企业级服务，承认该工具并非通用安全方案。",
+        "supportid": [
+          "50860921",
+          "50861074",
+          "50861110",
+          "50861072",
+          "50861186",
+          "50862156",
+          "50862803",
+          "50862816"
+        ]
+      },
+      {
+        "category": "原生性能与项目边界仍需验证",
+        "summary": "面对性能疑问，有人强调 Cosmopolitan 产物是 native binary，因此不应有传统虚拟机运行时的额外性能税。也有人提醒，原生执行不等于所有实现都已最优：字符串函数仍被认为需要以真实工作负载 benchmark 验证。发布项中的 pure-DSP audio-to-MIDI transcriber 也引发“为何 libc 包含此功能”的疑问，回应是仓库同时托管工具而不只是 libc 本体。Windows 将某些 APE 发布物误判为病毒，则说明单文件分发在终端安全软件层面仍有现实摩擦。",
+        "supportid": [
+          "50863062",
+          "50863255",
+          "50861276",
+          "50861529",
+          "50861942",
+          "50862480"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "libc",
+        "explanation": "C 标准库及其操作系统适配层，提供内存、字符串、文件、线程等基础接口；Cosmopolitan 的核心思路是随应用携带自己的 libc。"
+      },
+      {
+        "term": "APE（Actually Portable Executable）",
+        "explanation": "Cosmopolitan 使用的多格式单文件可执行包，可在多个桌面和服务器操作系统上被识别或加载，并可内嵌 ZIP 文件系统。"
+      },
+      {
+        "term": "errno",
+        "explanation": "C/C++ 用于报告系统调用和库函数错误的错误码接口；v5 将其值调整为可直接用于常量 case 的形式。"
+      },
+      {
+        "term": "TLS（Thread-Local Storage）",
+        "explanation": "线程局部存储，让每个线程拥有独立变量副本；此处不是指网络加密协议 TLS。"
+      }
+    ],
+    "context": "Cosmopolitan v5.0.0 是 Cosmopolitan Libc（一个将 C 程序打包为跨操作系统原生单文件的 libc 与工具链）发布的新版本，其产物常称为 APE（Actually Portable Executable，兼容多种操作系统格式的单文件可执行包）。该项目通过内置 ZIP 文件系统把资源和工具一并封装；v5 还支持执行其中嵌入的二进制，在 Linux 上可使用 memfd（内存中的文件描述符）避免提取到磁盘。版本修复了 errno（C/C++ 的错误码接口）值并非编译期常量的历史兼容问题，这直接关系到 Rust 等语言的接入。讨论的核心张力在于：自带 libc 可带来可复现构建、安全硬化和部署便利，但与 macOS、GNU/Linux、Android、iOS 的加载器、签名、沙箱和系统 ABI 深度交互后，跨平台承诺仍有边界。",
+    "emoji": "🧳",
+    "sarcastic_question": "一个 ZIP 伪装成所有平台，签名和沙箱就会消失吗？"
+  },
+  "articleSummary": "## 一句话总结\nCosmopolitan v5.0.0 彻底解决了历史遗留的 `errno` 常量化问题，并通过重写编译器输出的汇编代码实现了一套跨平台的 TLS 方案，让 \"一次编译，到处运行\" 的 C/C++ 代码在性能和兼容性上达到了新高度。\n\n## 正文\n\n### 告别 \"符号化 errno\" 的黑历史\n这次更新最让作者 \"如释重负\" 的，是终于修复了一个历史遗留的设计缺陷。以前 Cosmopolitan 为了兼容不同平台，把 `errno` 做成了符号而非常量，这导致你甚至需要特殊的编译器支持才能在 `switch` 语句里用 `case symbol:` 这种写法。现在，`errno`、信号量（如 `SIGINT`）和 Open 标志位（如 `O_CREAT`）统统回归常量定义。这意味着 Cosmopolitan 不再需要魔改 C/C++ 语言标准，代码更规范，迁移成本也更低。\n\n### 用 \"汇编重写\" 搞定 TLS 难题\n跨平台线程局部存储（TLS）一直是个硬骨头，以前 Cosmopolitan 甚至需要在程序启动时对二进制文件进行 \"变形\" 才能支持 TLS。这次他们换了个思路：直接在编译后重写 GCC/Clang 输出的汇编代码。说白了，就是把原本直接的 TLS 操作替换成调用 Libc 的函数，在运行时极速获取 TLS 值。这样做的好处是，不再需要在启动时修改二进制，程序初始化更快，也更稳定。\n\n### 让 malloc 像 tcmalloc 一样快\n性能方面，这次更新带来了显著的红利。核心内存分配函数 `malloc()` 和 `realloc()` 现在具备了线程扩展能力。这得益于新的 \"可重启序列\"（restartable sequence）`dlmalloc` 包装器，以及跨平台的 `cosmo_mremap()` 技巧。在 Linux 上，其性能表现已经能媲美 tcmalloc；而在所有平台上，大块的 `realloc()` 操作几乎变成了零成本。这对于内存密集型的应用来说，是个实打实的性能提升。\n\n### Windows 平台的 \"填坑\" 之路\nCosmopolitan 的一大卖点是在 Windows 上运行 POSIX 程序，这次 v5.0.0 在 Windows 兼容性上下了苦功。最关键的是实现了真正的 `vfork()`，让进程创建更快更标准。文件锁（`fcntl`）的实现也得到了修复，这对于 SQLite 这类依赖文件锁机制的数据库至关重要。此外，路径处理逻辑大幅增强，符号链接在非管理员账户下也能正常工作了。这些改进让 Windows 上的 Cosmopolitan 程序不再是 \"玩具\"，而是真正能用于生产环境。\n\n### 标准库的查漏补缺\n在 API 覆盖率上，这次也补齐了不少短板。`open_memstream()` 这种高级 API 终于可用了，`fscanf()` 的实现现在号称 \"完美符合 POSIX 标准\"，连 C11 threads API 也已经就位。作者还特别提到了 `clock_gettime()`，它现在能正确处理 BSD 系统上 `CLOCK_BOOTTIME` 的怪异行为。这些看似不起眼的修复，往往是决定一个复杂项目能否顺利移植的关键。\n\n### 编译器与工具链的全面升级\n底层工具链也迎来了大换血。Cosmopolitan 现在基于 GCC 16.2 和 LLVM 23 构建，紧跟主流编译器前沿。除了常规升级，作者还引入了 HACL* 密码学库，提升了安全性。工具链的改进还包括对 GDB 调试的支持，以及引入了 `cosmopolitan make` 等辅助工具。这些改动虽然藏在提交记录里，但对于提升开发者的日常开发体验至关重要。"
+}
