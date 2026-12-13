@@ -1,0 +1,94 @@
+{
+  "id": 50867581,
+  "by": "throwaway887228",
+  "title": "MediaTek AP driver: WPA2/WPA3 auth bypass, SAE key recovery, pre-auth DoS, more",
+  "url": "https://www.openwall.com/lists/oss-security/2026/12/12/5",
+  "score": 192,
+  "createdAt": 1797100213,
+  "aiSummary": {
+    "chinese_title": "MediaTek AP 私有驱动曝 WPA2/WPA3 绕过、SAE 零密钥与 DoS，海量设备待修",
+    "discussion_overview": [
+      {
+        "category": "OpenWrt 的规避机制与漏洞根因",
+        "summary": "评论认为 OpenWrt 通常不受这些 AP 认证漏洞影响，例外是仍可能存在于无线芯片 firmware 中的问题。其使用主线 Linux 的 mt76 驱动和 hostapd，而不是 MediaTek 私有 mt_wifi 驱动，认证逻辑质量和边界检查不同。对 WPA3-SAE，hostapd 只接受刚完成 SAE 的连接，或 PMKID 与该 MAC 地址缓存密钥匹配的重连；仅知道 MAC 或抓到 PMKID 都不足以获得会话密钥。被指有问题的 MediaTek 实现却只长期保存“该 MAC 已通过 SAE”的标记，不检查 PMKID，且没有将正确密钥放入后续握手，最终可能退化为全零密钥。",
+        "supportid": [
+          "50868079",
+          "50868163",
+          "50868392",
+          "50868491"
+        ]
+      },
+      {
+        "category": "受影响产品面广，但需按驱动而非品牌判断",
+        "summary": "MediaTek SoC 被认为广泛存在于中低端 AP、路由器及部分 Wi-Fi 7 设备，因此影响不应仅视作低端消费品问题。评论通过固件分析指出，若设备使用私有 mt_wifi，应被视为潜在暴露；而同一品牌、同一型号名称的不同硬件版本也可能采用 Qualcomm 芯片并不受此问题影响。UniFi 的多款 MediaTek AP 被列为运行易受影响的 mt_wifi 定制构建，若干 TP-Link Omada 型号也被列为潜在受影响。MikroTik 的 RouterOS 固件则被发现仅含 mt76、未见 mt_wifi，因此预计不受这一驱动问题影响。",
+        "supportid": [
+          "50868049",
+          "50868233",
+          "50868552",
+          "50869452"
+        ]
+      },
+      {
+        "category": "补丁与设备生命周期的现实困境",
+        "summary": "漏洞修复至少需要大量 AP 获得 firmware 更新，但评论普遍担心多数既有设备永远不会再收到更新。SoC 厂商被批评倾向以新芯片替代长期维护，令旧硬件用户缺乏自行修复途径。部分 ISP 出租的网关由运营商管理，理论上可由其集中推动升级，但这无法覆盖大量自购路由器和已停止支持的设备。由此有人担忧低门槛攻击会重新推动 wardriving，即在街头搜寻和攻击无线网络。",
+        "supportid": [
+          "50868621",
+          "50869199",
+          "50869379",
+          "50868200",
+          "50869393",
+          "50869980"
+        ]
+      },
+      {
+        "category": "WPS：少用不等于安全关闭",
+        "summary": "评论回顾了约十五年前的类似 WPS 认证绕过：多个家用路由器即使在管理界面关闭 WPS，实际仍可被攻击，后来必须靠 firmware 更新才能让“关闭”真正生效。许多人表示几乎从未使用 WPS，认为手动粘贴强密码或分享 Wi-Fi QR code 更方便。实际使用场景主要是让 Wi-Fi 打印机等缺少易用输入界面的设备快速入网，但一些用户已改用 Ethernet。讨论的警示是，WPS 是否被用户启用并非充分防护条件，具体实现和补丁状态才是关键。",
+        "supportid": [
+          "50868989",
+          "50869360",
+          "50869876",
+          "50869488",
+          "50869568"
+        ]
+      },
+      {
+        "category": "封闭驱动、可审计性与无线硬件设计",
+        "summary": "一方将问题归咎于 closed source，认为用户看不到私有驱动内部行为，也难以审计安全性。反驳意见指出，安全研究者仍可通过 black-box analysis 和 reverse engineering 找出闭源模块漏洞；闭源真正显著限制的是用户无法在厂商不发布更新时自行修补。有人主张把无线硬件做成更“哑”的收发包组件，让共用 OS 软件负责 WPAx 协议，以便老芯片获得新功能和修复。对此也有技术保留：无线电发射需满足 FCC 等监管机构的抗干扰认证，过度软件定义会增加合规难度，AP 端仍必须有组件控制无线接入。",
+        "supportid": [
+          "50868497",
+          "50869511",
+          "50869996",
+          "50869325",
+          "50869760",
+          "50869769"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "WPS（Wi‑Fi Protected Setup）",
+        "explanation": "一种通过按键或 PIN 简化 Wi‑Fi 入网的机制，历史上多次出现即使界面显示关闭仍可被利用的实现漏洞。"
+      },
+      {
+        "term": "SAE（Simultaneous Authentication of Equals）",
+        "explanation": "WPA3-Personal 使用的基于密码认证密钥交换机制，双方通过椭圆曲线密码学协商主密钥，计算成本较高。"
+      },
+      {
+        "term": "PMKID（Pairwise Master Key Identifier）",
+        "explanation": "用于标识已缓存 Pairwise Master Key 的标识符，使已认证客户端重连时可关联到正确密钥而跳过完整 SAE。"
+      },
+      {
+        "term": "mt_wifi / mt76",
+        "explanation": "前者是 MediaTek 的私有 Wi‑Fi 驱动，后者是 Linux 主线中的 MediaTek 无线驱动；讨论认为两者的 AP 认证处理决定是否受影响。"
+      },
+      {
+        "term": "wardriving",
+        "explanation": "驾车或步行扫描、定位周边无线网络的活动；在大规模 AP 漏洞出现时，常被联想到批量寻找可攻击目标。"
+      }
+    ],
+    "context": "此次披露针对 MediaTek AP/路由器所用的私有 mt_wifi 驱动，涉及 WPA2/WPA3 认证绕过、WPA3-SAE 密钥处理缺陷、预认证 DoS 等问题；MediaTek SoC（系统级芯片）覆盖大量家用和中端网络设备。WPA3 的 SAE（密码认证密钥交换）为减少昂贵计算会缓存密钥并以 PMKID 标识，正常实现必须将重连请求与对应 MAC 地址及缓存密钥严格匹配。评论所述缺陷是私有驱动把“曾通过 SAE”作为长期 MAC 标记，未正确验证 PMKID、也未把密钥交给握手流程，可能导致认证及加密失效。OpenWrt（面向路由器的开源 Linux 发行版）采用 mt76（Linux 主线 MediaTek 驱动）和 hostapd（AP 认证服务程序），被认为是可行的替代路径；但大量厂商固件和停止维护的硬件仍依赖供应商推送更新。",
+    "emoji": "🚨",
+    "sarcastic_question": "关闭 WPS 后，漏洞是在休眠还是在笑？"
+  },
+  "articleSummary": "## 一句话总结\nMediaTek 私有 Wi-Fi 驱动 mt_wifi 因在内核态自行处理认证逻辑且乱用弱随机数生成器，导致攻击者可在无密码情况下绕过 WPA2/WPA3 认证、解密 WPA3 流量甚至致使路由器重启。\n\n## 正文\n\n### 闭源驱动的“特权”成了最大的软肋\n事情的起因很有意思，作者发现很多常见的路由器品牌（如 GL.iNet, ASUS, Xiaomi 等）都在使用 MediaTek 的私有驱动 `mt_wifi`。与开源的 `mt76` 不同，`mt_wifi` 并不依赖用户态的 `hostapd` 来处理认证，而是把 WPA 认证、4-way handshake、SAE 甚至 WPS 全部塞进了内核里。这种“大包大揽”的设计看似高效，实则埋下了巨大的隐患。因为绕过了成熟的安全组件，驱动自己实现的逻辑一旦出问题，攻击面就直接暴露在内核层。作者在自己的 GL.iNet GL-MT6000 上实测，即使不知道 Wi-Fi 密码，也能通过一系列漏洞组合拳打进网络。\n\n### WPS 元素引发的认证绕过连锁反应\n最致命的问题出在认证绕过。攻击分两步走：首先，驱动有个奇怪的逻辑——只要关联请求里带个 WPS vendor element（`dd 04 00 50 f2 04`），驱动就会跳过 RSN 元素的校验。这意味着不管网络是否开启 WPS，攻击者都能关联上去。紧接着，利用驱动状态清理不彻底的漏洞，攻击者发起第二次关联，此时驱动会启动一个 PMK 全为零的 4-way handshake。虽然 Message 1 没发出来，但 ANonce 是由一个弱随机数生成器 `GenRandom()` 产生的。攻击者只要猜几十次，就能完成握手并拿到 DHCP 地址。这套组合拳对 WPA3（强制 PMF）和 WPA2-PSK 同样有效。\n\n### 弱随机数生成器让 WPA3 秘钥形同虚设\n更有意思的是 WPA3 的 SAE 握手。通常我们认为 WPA3 比 WPA2 安全，但 `mt_wifi` 的实现毁了一切。驱动里的 `RandomByte()` 函数竟然是一个 32-bit 的线性反馈移位寄存器（LFSR），种子仅仅来自系统启动时间。攻击者只需要遍历 2^32 个状态，大概 10 秒钟就能算出 SAE 的 rand 和 mask，进而直接恢复出 WPA3 的 PMK。这意味着，攻击者不需要破解密码，只要抓包就能解密 WPA3 的登录流量。此外，Group Key 的生成也复用了这个有缺陷的随机数生成器，导致组播流量也存在被解密的风险。\n\n### 从逻辑漏洞到内核崩溃的拒绝服务\n除了窃取数据，攻击者还能让路由器“瘫痪”。驱动里存在多处空指针解引用漏洞，比如在处理 OWE AKM 时，如果请求里没有 Diffie-Hellman 元素，或者收到一个畸形且未加密的 EAPOL-Key 帧，驱动就会直接崩溃。在 WPA2 网络下，攻击者只需发送两三个精心构造的数据包，就能致使路由器重启。此外，还有一类漏洞允许攻击者绕过 PMF（Protected Management Frames）保护，通过伪造认证帧或特定的数据帧，强制踢掉在线的合法用户，造成拒绝服务。\n\n### 厂商补丁缺失，用户何去何从\n文章最后指出，作者通过 Fuzzing 和二进制分析一共发现了 47 个问题，其中 17 个是内存安全问题。虽然部分漏洞对应了 MediaTek 已发布的 CVE（如 CVE-2025-20674），但作者检查了手头的固件镜像，发现针对上述核心漏洞（认证绕过、SAE 密钥恢复、DoS 等）的修复几乎全都不在。对于用户来说，现状很尴尬：官方固件暂时没修，唯一的缓解措施可能是刷入 OpenWrt 并切换到开源的 `mt76` 驱动。这再次提醒我们，把复杂的加密认证逻辑下沉到内核闭源驱动中，是多么危险的设计。"
+}
