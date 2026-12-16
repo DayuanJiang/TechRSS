@@ -1,0 +1,111 @@
+{
+  "id": 50919789,
+  "by": "mfrw",
+  "title": "Decoupling the Unix Dynamic Linker from the C Library",
+  "url": "https://arxiv.org/abs/2612.23815",
+  "score": 144,
+  "createdAt": 1797430213,
+  "aiSummary": {
+    "chinese_title": "动态加载器脱离 libc：可替换设计、直接绑定与 ELF 包袱",
+    "discussion_overview": [
+      {
+        "category": "解耦 libc 与 loader 的价值及落地路径",
+        "summary": "评论普遍认可将动态 loader 从 libc 中拆出：开发者便可实验自定义 loader，而不必 fork 并长期维护整套 libc。论文声称可在不改变 ABI 的前提下重组 glibc、musl 和 FreeBSD libc，这意味着同一接口可容纳不同加载策略。由于这属于 userland 而非 Linux kernel，采纳取决于 libc 和发行版；评论认为较轻量的 musl 最可能先支持，若替代 loader 像 jemalloc 一样普及，glibc 才可能跟进。",
+        "supportid": [
+          "50920975",
+          "50921057",
+          "50921676",
+          "50920248"
+        ]
+      },
+      {
+        "category": "直接绑定与 LD_PRELOAD 兼容性之争",
+        "summary": "有人建议链接器在每个导入符号中记录定义它的库，以避免 loader 在所有已加载库中线性查找；这类思路早已以 direct binding 形式出现。Solaris 的 -Bdirect 曾采用类似机制，但 glibc 拒绝它的重要顾虑是破坏 symbol interposition，尤其是 LD_PRELOAD 的覆盖语义。反方指出可先扫描通常为空的 LD_PRELOAD 或显式 -z interpose 库，再按记录的目标库查询，使 interposition 从默认行为变成按需启用；传统 Unix 的 DT_NEEDED 顺序查找本身也让库排序具有覆盖含义。",
+        "supportid": [
+          "50920472",
+          "50921020",
+          "50921349",
+          "50921559",
+          "50922045",
+          "50922256",
+          "50922378",
+          "50923600"
+        ]
+      },
+      {
+        "category": "符号解析、重定位和加载性能",
+        "summary": "单个 shared library 内借助 gnu_hash 查符号已很快，瓶颈主要是跨多个已加载库的线性扫描，因此有人主张把 library index 写入依赖关系。进一步建议包括 perfect hash、ptr_hash 和 binary fuse filter，以减少碰撞、Bloom filter 开销及符号表空间。Windows 的 two-level namespace 则可用 DLL 导出的 ordinal 整数解析符号，甚至无需比较名称；不过若已限定目标库并行解析，符号查找未必仍是主要瓶颈。评论也提醒大型程序的 relocation tables、地址 fixup 会消耗时间和内存，而 x86-64 的 PC-relative addressing 已明显改善 x86-32 时代依赖 GOT 寄存器的 PIC 成本。",
+        "supportid": [
+          "50920472",
+          "50921528",
+          "50921724",
+          "50921371",
+          "50921603",
+          "50921503",
+          "50921845"
+        ]
+      },
+      {
+        "category": "可移植二进制的希望与边界",
+        "summary": "解耦 loader 被视为改善第三方软件分发的机会：开发者或可提供一个不依赖容器、Flatpak、Snap、VM 或完全静态链接的构建版本。论文演示将 LibreOffice 及其 177 个 shared libraries 打包为单个 executable，但仍依赖修改过的 libc。它尤其可能帮助 musl Debian 等非主流配置和小型发行版运行生态外构建的软件；但 Linux 与 BSD 间的 syscall、ABI 等差异并不会因 loader 改造自动消失。另有相关尝试希望让静态构建的 ClickHouse 通过 dlopen 打开 CUDA 库以使用 GPU，但尚未验证可行。",
+        "supportid": [
+          "50920771",
+          "50921464",
+          "50921790",
+          "50922222"
+        ]
+      },
+      {
+        "category": "ELF 遗产、历史先例与替代格式",
+        "summary": "一位有 loader 实作经验的评论者认为 ELF 的许多设计已过时，编写既安全又完全合规的 ELF parser/loader 本身就很困难；同时动态链接管线深度绑定在 glibc 中，单靠接口分离仍需模拟大量既有行为。其替代方案是自定义执行格式：以内容寻址的 Merkle DAG 表示依赖，以 capability-aware binding 限制代码权限，并加入加载时加密验证、runtime attestation 和间接向量热补丁。还有人指出论文应承认 Windows NTDLL 的 Native API 中 Rtl/Ldr 分层是更早的相似先例：同样通过降低耦合来划分 loader 的所有权。",
+        "supportid": [
+          "50921226",
+          "50921538"
+        ]
+      },
+      {
+        "category": "论文可信度、作者声誉与 AI 辅助争议",
+        "summary": "评论者称这不是只展示漂亮指标的常见 arXiv 论文，而是提供原型和测试、值得通读的接口设计；其第一作者曾创建 mold（高速链接器），也提升了社区对该方向的期待。与此同时，部分人从摘要的措辞、加粗要点和术语风格中感到 Claude 式文风，并指出代码主要由 AI 编写。作者回应论文由自己反复修改、仅用 Claude 润色文字，且把 AI 视为快速比较多个实现、再筛选质量的工具；批评者仍认为即使语法正确，AI 文本也可能显得空洞。",
+        "supportid": [
+          "50920079",
+          "50920893",
+          "50920276",
+          "50920908",
+          "50921077",
+          "50921031",
+          "50922692"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "动态 loader / dynamic linker",
+        "explanation": "程序启动或 dlopen 时加载 shared library、解析外部符号并执行 relocation 的 userland 组件，Unix 上通常与 libc 紧密耦合。"
+      },
+      {
+        "term": "direct binding（直接绑定）",
+        "explanation": "由链接器记录导入符号应从哪个库解析，避免按加载顺序遍历全部库；代价是会改变传统符号覆盖语义。"
+      },
+      {
+        "term": "symbol interposition / LD_PRELOAD",
+        "explanation": "通过加载顺序或 LD_PRELOAD 环境变量，让一个库的同名符号优先替代原库实现，常用于替换 malloc、调试或包裹函数调用。"
+      },
+      {
+        "term": "ELF",
+        "explanation": "Executable and Linkable Format，Linux 等 Unix 系统常用的可执行文件与共享库格式，含符号表、依赖和 relocation 元数据。"
+      },
+      {
+        "term": "GOT 与 PIC",
+        "explanation": "GOT（Global Offset Table）用于间接取得全局地址；PIC（Position-Independent Code）可在任意装载地址运行，减少固定地址依赖。"
+      },
+      {
+        "term": "two-level namespace 与 ordinal",
+        "explanation": "将符号归属库与符号标识一起确定的解析模型；Windows DLL 可用 ordinal（导出序号）代替符号名进行绑定。"
+      }
+    ],
+    "context": "Unix 系统的动态链接通常由 ELF（Linux 常用的可执行与共享库格式）loader 与 libc（C 标准库实现，如 glibc、musl）共同承担，导致替换 loader 往往要连带维护 libc 的内部行为。该论文提出稳定接口，让 loader 专管加载、链接和 thread-local storage，而 libc 管其余功能，目标是在维持 ABI（二进制兼容接口）下让不同 loader 与 glibc、musl、FreeBSD libc 组合。争论集中于传统全局符号搜索带来的灵活性：LD_PRELOAD（启动时预加载覆盖库）和 interposition 便于拦截函数，却妨碍 direct binding（预先指定符号所属库）等性能优化。相关历史包含 Solaris 的 -Bdirect、Windows NTDLL（Windows Native API 的底层运行库）和 Windows ordinal 导出机制；更激进的观点则认为应绕开 ELF，重做具备验证和权限控制的执行格式。",
+    "emoji": "🔧",
+    "sarcastic_question": "每次查符号都全库扫一遍，真叫兼容吗？"
+  },
+  "articleSummary": "## 一句话总结\n通过定义一个轻量级接口将 Unix 动态链接器与 C 库解耦，作者证明了我们可以在不修改系统 libc 的情况下，自由替换链接器以实现新特性。\n\n## 正文\n\n### 想换个链接器？你得把 C 库也一起换了\n在 Unix 类系统的传统架构里，动态链接器和 C 库简直像是一对连体婴。链接器负责把共享库映射进内存、解析符号，而它做这些事高度依赖 C 库提供的功能。这就导致了一个尴尬的局面：如果你想给系统换一个定制化的链接器，你往往被迫连带替换掉系统的 libc。这可不是改个配置文件那么简单，维护一个定制版 libc 的成本极高，足以劝退绝大多数开发者。结果就是，链接器的创新被这种强耦合关系死死拖住了后腿。\n\n### 划清界限：链接器管加载，C 库管运行\n既然问题出在耦合上，那解决办法自然是解耦。作者的核心思路非常清晰：定义一个极小的公共接口，把两者的职责边界划清楚。在这个设计里，链接器只负责最核心的“硬”活——加载、链接以及线程本地存储的管理。剩下的所有运行时杂务，全都归 libc 管。这种划分非常关键，因为它把两者交互的接触面压缩到了最小，为后续的分离打下了基础。\n\n### 不伤筋动骨，也能完成分离\n光有理论设计不够，还得看能不能落地。有意思的地方在于，作者并没有推翻重来，而是直接对现有的 glibc、musl 和 FreeBSD 的 libc 动了手术。他们围绕定义好的接口重组了这些库的代码，但严格遵守了一个原则：不改变现有的 ABI。这意味着修改是向后兼容的。验证结果也很硬核：修改后的库顺利通过了它们原本自带的测试套件。这证明了分离不仅可行，而且不需要破坏现有的软件生态。\n\n### 重新实现链接器，验证解耦的威力\n为了证明这套接口不是纸上谈兵，作者从头写了一个全新的链接器。这个链接器能无缝对接上述三种不同的 C 库，而无需对 libc 做任何定制修改。这本身就是个巨大的突破——以前想换个链接器得重写 libc，现在只要实现这个标准接口就行。这直接把“写一个新链接器”这件事，从“维护整个系统核心库”的史诗级任务，降级成了“写个独立组件”的普通开发任务。\n\n### 解耦之后，新特性想加就加\n解耦到底能带来什么实际好处？作者展示了三个具体的特性实现。比如，他们在加载时进行全程序分析，以此强化控制流保护。这些新功能只需要在链接器层面做少量修改，完全不需要动 libc 一行代码。如果按照以前那种强耦合架构，想要实现这类特性，开发者可能得同时修改链接器和 libc，还得说服社区合并这些改动，难度可想而知。\n\n### 打破垄断，让链接器也能自由创新\n说白了，这篇论文解决的是一个架构层面的“历史包袱”问题。通过将链接器从 libc 的强绑定中解放出来，作者为操作系统层面的创新扫清了障碍。以前那些因为要改动 libc 而无法落地的想法，现在任何开发者都可以在自己的程序里单独尝试了。这就像把原本焊死在主板上的显卡换成了独立插槽，想升级显卡再也不用连主板一起换了。"
+}
