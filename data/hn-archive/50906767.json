@@ -1,0 +1,106 @@
+{
+  "id": 50906767,
+  "by": "jo3_l",
+  "title": "The Anthropic and OpenAI SDKs blew up my Go binary size by 75 MB",
+  "url": "https://jo3-l.dev/posts/chonky-sdk/",
+  "score": 131,
+  "createdAt": 1797357615,
+  "aiSummary": {
+    "chinese_title": "Go 引入 OpenAI/Anthropic SDK 膨胀75MB，官方承诺拆包瘦身",
+    "discussion_overview": [
+      {
+        "category": "官方承认臃肿并计划模块化",
+        "summary": "OpenAI 的 API 团队承认 SDK 的二进制体积问题，在帖子发布后立即削减了约 20%，随后又有一个可再减约 10% 的改动。团队正考虑单独提供只含 Responses API endpoint 的小型包，避免调用一个接口却链接进整套 API。其辩护是 SDK 不只是 HTTP wrapper，还应正确处理 SSE 流中途报错、JSON 与二进制混合的 multipart、并行 tool calls 流式拼接和 WebSocket 中断等边界情况。批评者则认为，这些需求恰恰说明 SDK 从一开始就应按模块设计，而非事后补救。",
+        "supportid": [
+          "50911147",
+          "50911173",
+          "50911318",
+          "50911413"
+        ]
+      },
+      {
+        "category": "直接调用 HTTP API 更轻，但需自担兼容性",
+        "summary": "多位开发者建议绕过 provider SDK，只为实际使用的少数 endpoint 编写 HTTP 请求、数据类型和 streaming 处理。一套覆盖七家 provider 的 Go agent harness 被称仅约 4,331 行代码、给二进制增加约 0.2MB，说明常见 API 的必要实现面并不大。直接调用也能避开官方 .NET SDK 落后于新功能、缺少 reasoning effort 等问题，但使用者担心协议演进和遗漏异常场景。一些人认为让 coding agent 根据 API 文档或 OpenAPI spec 生成这一小段客户端代码已足够可行，不过也有人受制于公司收费或政策而不得不采用官方客户端。",
+        "supportid": [
+          "50908662",
+          "50908835",
+          "50908049",
+          "50909006",
+          "50908932",
+          "50910169"
+        ]
+      },
+      {
+        "category": "Go 反射破坏死代码消除是技术根因",
+        "summary": "一个同时集成 OpenAI、Anthropic、Gemini SDK 的 Go 桌面应用，清除相关问题后将二进制从超过 120MB 降到 80MB。触发因素不只是一项：`html/template`、gRPC 的 `x/net/trace`、GUI 框架的反射式方法绑定，以及 Gemini SDK 将测试 record/replay 客户端置于非 `_test.go` 文件中。后者的 `go-cmp` comparer 调用 `reflect.Type.Method`，会令 linker 无法裁掉大量未使用的 SDK 方法。评论指出 Go 的 generics 采用 stencilling 而非完全 monomorphization，且只要反射阻断 DCE，减少其他运行时反射也无济于事；这一 linker 限制已被报告多年。",
+        "supportid": [
+          "50908567",
+          "50908850",
+          "50910072",
+          "50911078"
+        ]
+      },
+      {
+        "category": "AI 聊天网页本身也消耗异常",
+        "summary": "不少用户报告 ChatGPT 或 Claude 网页标签页即使闲置也占用约半 GB，纯文本长对话甚至可达每窗口约 1GB；一个空白 Claude 新会话打开用量设置也占约 400MiB。Firefox/Linux 用户称对话稍长后输入明显卡顿，另有用户在输入时 CPU 跑满、风扇启动，旧款中端手机也会出现严重延迟。有人提醒图片和视频可能是内存来源，但虚拟化 chat list 以及空白页面的测试削弱了这一解释。一个排查结果认为 React 生命周期会反复请求和解析 cookie 认证信息，随着聊天组件变多而放大开销。",
+        "supportid": [
+          "50909138",
+          "50911286",
+          "50909684",
+          "50910615",
+          "50911208",
+          "50910937"
+        ]
+      },
+      {
+        "category": "AI 并未自动带来性能意识",
+        "summary": "评论者对“vibecoding 导致臃肿”看法不一：有人认为 JavaScript、Electron、赶工期限和交付速度早已让资源浪费成为常态，AI 只是放大了产出规模。另一种批评是 AI 将前 80% 的编码加速后，团队更容易停在能跑即可的“slop”状态。实践中，agent 只有被明确要求优化才会行动，且可能以增大 timeout 来掩盖 memory leak，而不是定位根因。对“没有内存压力就无所谓”的说法，用户以 16GB RAM 的 Fedora 机器会被 Firefox 杀窗口、五年前手机难以输入为例，指出这忽略了真实硬件约束。",
+        "supportid": [
+          "50910159",
+          "50909290",
+          "50910187",
+          "50909641",
+          "50909528",
+          "50909640"
+        ]
+      },
+      {
+        "category": "跨语言生态同样盛行依赖膨胀",
+        "summary": "这类体积问题并非 Go 独有：评论者称 Anthropic Python SDK 是其依赖中最大的下载项，Azure 和 AWS SDK 也同样庞大。`@openai/codex` 经 npm 安装后占约 416MB，其中单个 Rust binary 就有约 305MB；因其最初以 TypeScript 编写，迁移 Rust 后仍沿用 npm 分发渠道。也有人感慨，在 Android 和 Node 生态里，75MB 增量往往不足以引发讨论，反映各生态对发布体积的容忍度不同。",
+        "supportid": [
+          "50910827",
+          "50909442",
+          "50909567",
+          "50910096",
+          "50908398"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "SDK（Software Development Kit）",
+        "explanation": "供应商提供的客户端库，通常封装认证、请求类型、流式传输、重试和错误处理；便利性可能以依赖和二进制体积为代价。"
+      },
+      {
+        "term": "DCE（Dead Code Elimination，死代码消除）",
+        "explanation": "编译器或 linker 移除未被调用代码的优化；若失效，应用会把大量本不需要的 SDK 方法一并链接进产物。"
+      },
+      {
+        "term": "反射（reflection）",
+        "explanation": "程序在运行时查询类型或方法的机制。Go linker 难以静态判断反射会访问哪些方法，因此反射可能阻止方法裁剪和 DCE。"
+      },
+      {
+        "term": "OpenAPI spec",
+        "explanation": "以机器可读格式描述 HTTP API 的 endpoint、参数和响应的规范，可用于生成只覆盖所需功能的客户端代码。"
+      },
+      {
+        "term": "agent harness",
+        "explanation": "用于编排 LLM 调用、工具调用、流式输出和多模型 provider 的应用层框架；可自行实现以避免直接依赖各厂商 SDK。"
+      }
+    ],
+    "context": "在 Go（以静态编译为主的编程语言）中，原帖作者发现同时引入 OpenAI 和 Anthropic 这两家 LLM API 提供商的 SDK 后，二进制文件增加了约 75MB。问题的一部分来自 Go linker 的死代码消除会被 `reflect.Type.Method` 等反射路径破坏，令完整 API 客户端的未使用方法也被保留。OpenAI 已公开承认问题并削减体积，同时考虑为 Responses API（OpenAI 的统一模型交互 endpoint）发布专用轻量包；其 OpenAPI spec（机器可读的接口定义）也可供开发者自行生成客户端。争论的核心是：官方 SDK 对流式、multipart、tool calls 等复杂边界条件仍有价值，但对只发少量 HTTP 请求的程序而言，直接调用 API 往往明显更小。",
+    "emoji": "🧱",
+    "sarcastic_question": "只发一次 HTTP，为何要随包赠送半个互联网？"
+  },
+  "articleSummary": "## 一句话总结\nGo 语言著名的 Dead Code Elimination 在反射和 `init` 函数的双重夹击下失效，导致仅仅为了调用几个基础 API，你的二进制文件被迫打包进整个 SDK 的“全家桶”。\n\n## 正文\n\n### 100 MB 的二进制文件，竟然有 75 MB 是“水分”\n作者最近在写一个调用 LLM API 的 Go 小项目，编译完一看傻眼了：二进制文件竟然超过 100 MB。经过一番排查，罪魁祸首锁定在 Anthropic 和 OpenAI 的 Go SDK 上——这两个库硬生生吃掉了 75 MB。更离谱的是，Anthropic 的 SDK 光是构建就需要 2 GB 内存，GitHub 上的文件多到滑滚轮滚到手抽筋才能看到 README。虽说这些库很多代码是自动生成的，且作者只用到了最基础的 API 调用，但这体积膨胀得实在离谱。\n\n### 反射一出手，链接器就“摆烂”了\n按理说，Go 编译器的 Dead Code Elimination (DCE) 应该能把没用到的代码删得干干净净。但问题在于，Go 链接器有个著名的软肋：反射。一旦代码里用了 `reflect.Value.MethodByName`，且参数不是静态可知的，链接器为了安全起见，就会保守地保留所有导出方法。作者的项目虽然没直接用反射，但用了标准库 `html/template` 渲染网页，这个包内部大量使用了反射。结果就是，只要 `openai.Client` 这种大对象在模板上下文里露个脸，链接器就会把它以及它引用的几百个 Service 方法全拉进来。\n\n### 拿掉模板，体积还是下不来\n为了验证猜想，作者把 `html/template` 临时移除，效果立竿见影：Anthropic SDK 从 25 MB 降到了 8 MB，OpenAI 的从 51 MB 降到了 25 MB。但这依然不够理想，剩下的这几十兆“赘肉”是从哪来的？这就得怪 SDK 自身的设计了。以 OpenAI SDK 为例，它处理 API 响应中的 Union Types（联合类型）时，选择在 `init()` 函数里注册类型信息。比如 `AudioVoiceNewParams` 这个结构体，即使你根本没用它，包初始化时执行的 `apijson.RegisterUnion` 也会强行把它拉进引用链。`init` 函数是 Go 的魔法函数，包加载时必执行，这直接导致 DCE 彻底失效。\n\n### 巨头们的“大厂病”与 AI 的讽刺\n这事儿能全怪 Go 链接器或者代码生成器吗？作者觉得不能。作为 SDK 的使用者，不管底层啥原因，只做简单调用却引入 30 万行代码是无法接受的。AWS 的 Go SDK 也没少到哪去，但也不至于这么离谱。最讽刺的是，OpenAI 和 Anthropic 手握最顶尖的 AI 模型，本可以用这些“不知疲倦的外星程序员”来优化代码质量，结果却放任这种“巨型”SDK 发布。作者甚至试了一下，把问题丢给 Opus 5.5，它立马就能给出合理的修复方案——巨头们显然没在这个问题上花心思。\n\n### 最终的妥协：回归原始 HTTP 调用\n文章发出后，很多读者建议直接发 HTTP 请求。作者实测后发现，抛弃 SDK，直接手写 HTTP 调用，构建产物瞬间瘦身成功。虽然这招管用，但作者最后还是忍不住吐槽：作为行业领头羊，Anthropic 和 OpenAI 真应该好好管管自家 SDK 的体重了，别让开发者为了调个接口还得被迫“增肥”。"
+}
