@@ -1,0 +1,101 @@
+{
+  "id": 50924548,
+  "by": "MrFinch",
+  "title": "Tapping Don't Allow did not stop an app from accessing camera in iOS",
+  "url": "https://dbg.re/posts/cve-2026-86990-cmcapture-camera-permission-bypass/",
+  "score": 368,
+  "createdAt": 1797451214,
+  "aiSummary": {
+    "chinese_title": "iOS 相机授权混淆漏洞：拒绝后仍可取帧且绿点失效",
+    "discussion_overview": [
+      {
+        "category": "漏洞是授权混淆，已获修复但影响严重",
+        "summary": "PoC 利用 Apple Measure 的 camera sourceToken，使 camera daemon 按 Measure 已获准的相机权限处理请求，而非检查发起请求应用自身被拒绝的权限。攻击应用仍处于 sandbox 中，没有 special entitlements，且其权限状态始终为 denied，却能获得实时 camera frames。评论者认为这本质上是 input validation 或 confused deputy 类普通漏洞，而非自动证明 Apple 整体反隐私；不过其绕过相机指示器，使用户难以发现滥用，显著放大了后果。Apple 已在 iOS、iPadOS、macOS 和 visionOS 的相关版本中通过 CVE-2026-86990 修复。",
+        "supportid": [
+          "50925664",
+          "50926284",
+          "50926201",
+          "50926817"
+        ]
+      },
+      {
+        "category": "绿点应由硬件强制还是由软件显示",
+        "summary": "大量评论认为，若相机指示器由普通 OS 或软件链路控制，就无法在 OS、daemon 或权限传递出错时提供可靠告警。传统方案是把实体 LED 接到相机供电线路：相机通电即亮灯；也有人主张使用实体镜头遮挡片和切断麦克风电路的物理开关。反方指出现代手机很难在显示屏旁容纳耗电和占空间的独立 LED，但可由受隔离硬件直接覆写屏幕内容。争论的核心不是绿点的视觉效果，而是它是否独立于被监控的软件栈而不可被绕过。",
+        "supportid": [
+          "50925337",
+          "50926096",
+          "50926189",
+          "50927645",
+          "50928970"
+        ]
+      },
+      {
+        "category": "Secure Exclave 的覆盖范围与可信度争议",
+        "summary": "评论指出较新的 Apple 设备使用 Secure Exclave，目标是确保相机 frame 流出时屏幕指示器也被强制点亮，从而缩小对完整 iOS 的信任范围。PoC 测试的 iPhone 15 和 iPad Air M2 被认为不支持该机制，因此不能直接说明新架构同样可被绕过。关于功能从 iPhone 16、iPhone 18 或何时开始部署的资料相互冲突，评论者怀疑 Apple 的页面更新和产品营销造成了型号表述混乱。即使认可新设计更好，仍有人认为复杂的隔离安全硬件不如与相机电源物理绑定的 LED 易于验证。",
+        "supportid": [
+          "50925745",
+          "50925842",
+          "50926511",
+          "50926878",
+          "50927584"
+        ]
+      },
+      {
+        "category": "权限并不等于无法推断位置或保护隐私",
+        "summary": "有用户发现旅行时，即使未授予 location permission，多个应用仍会提示当地服务或接到当地号码的营销电话。评论普遍认为最直接的来源是应用连接服务器后暴露的 source IP，GeoIP 足以判断国家；广告框架还可结合设备型号、屏幕尺寸和投放条件建立更精细的推断。Wi-Fi BSSID 数据库也能定位，但当前 iOS 通常不允许第三方应用读取附近 AP 的 BSSID，Apple 自家的 AirPort Utility 则拥有私有 entitlement。由此引出更广泛的不信任：单一权限开关只封住一条数据渠道，而非消除整个生态中的侧信道和服务端画像。",
+        "supportid": [
+          "50926775",
+          "50926881",
+          "50928173",
+          "50928791",
+          "50926864",
+          "50927155"
+        ]
+      },
+      {
+        "category": "Apple 隐私承诺与替代平台的现实困境",
+        "summary": "一派将事件视为已修复的单一 bug，认为不应据此否定 Apple 在权限与隔离上的复杂安全设计。另一派认为 Apple 的隐私叙事主要强调防范第三方，却不等于用户免于 Apple 自身、云服务或政府调取的数据风险；相机指示器未硬件强制也被视为设计取舍。评论中还提到 Apple 的 ambient sensing 功能需要持续使用传感器，而硬连线 LED 会持续发光，这被用来解释其避免纯物理指示器的动机。即便对 Apple 不满，Samsung、去 Google 的 Custom Android、银行应用兼容性和小众 Linux 手机的可用性问题，也让真正的替代方案显得有限。",
+        "supportid": [
+          "50925831",
+          "50926304",
+          "50929632",
+          "50927696",
+          "50929050"
+        ]
+      },
+      {
+        "category": "技术文章被批评为 AI 生成式冗长",
+        "summary": "评论者认为原文最关键的漏洞机制本可用一句话说明，却重复堆叠 PoC、sandbox、permission 和 sourceToken 等表述，迫使读者自行提炼结论。有人将这种文风概括为在不必要的精确细节与含混措辞之间来回跳跃，信息密度反而下降。批评进一步延伸到工作中的 Jira ticket：LLM 生成的长篇文本让工程师额外花时间辨认实际任务。部分人认为用 AI 辅助研究或编程无妨，但结论和导语应由作者亲自写，因为清楚讲解也是检验是否真正理解发现的方式。",
+        "supportid": [
+          "50925664",
+          "50925925",
+          "50925990",
+          "50925846",
+          "50927972"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Secure Exclave",
+        "explanation": "Apple 较新设备上的隔离执行环境，可直接约束传感器数据与屏幕指示器的关系，意在避免普通 iOS 软件绕过相机/麦克风使用提示。"
+      },
+      {
+        "term": "Secure Enclave",
+        "explanation": "Apple 芯片中长期存在的独立安全区域，主要保护生物识别和密钥等敏感数据；它不同于较新的 Secure Exclave。"
+      },
+      {
+        "term": "sourceToken",
+        "explanation": "标识某个相机数据源及其上下文的令牌；本案 PoC 伪用 Measure 的 token，导致服务端错误套用另一应用的授权。"
+      },
+      {
+        "term": "camera daemon",
+        "explanation": "iOS 中负责协调相机硬件和视频帧访问的后台系统服务；其授权检查错误是该漏洞的关键。"
+      }
+    ],
+    "context": "该报道源于一个 iOS 权限绕过 PoC：普通 sandbox 应用在用户点选“Don't Allow”后，向 camera daemon（管理相机硬件访问的系统服务）提交 Apple Measure（Apple 的 AR 测量应用）的 sourceToken，进而获得实时相机画面。漏洞同时未触发屏幕绿点，因而触及 iOS 用于提示相机和麦克风启用状态的核心隐私承诺；Apple 已将其编号为 CVE-2026-86990 并发布修复。讨论还涉及 Secure Exclave（Apple 在部分较新硬件中部署的隔离执行机制），其设计目标是让传感器数据流和屏幕提示由隔离硬件强制关联，而不是完全听命于 iOS。评论者借此延伸到移动权限模型的局限：即便封锁 GPS 等显式权限，应用服务器、GeoIP 和广告技术仍可能从网络及行为信号推断用户位置。",
+    "emoji": "🔓",
+    "sarcastic_question": "拒绝授权都能看，绿点究竟在保护谁？"
+  },
+  "articleSummary": "无法获取正文内容，无法生成摘要。"
+}

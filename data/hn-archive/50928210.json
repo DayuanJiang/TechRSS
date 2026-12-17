@@ -1,0 +1,105 @@
+{
+  "id": 50928210,
+  "by": "MarcScott",
+  "title": "Linux privilege escalation on every kernel from v4.20",
+  "url": "https://seclists.org/oss-sec/2026/q4/1214",
+  "score": 195,
+  "createdAt": 1797469815,
+  "aiSummary": {
+    "chinese_title": "DirtyWrap：Linux kTLS 逻辑漏洞可令容器逃逸并提权至宿主机 root",
+    "discussion_overview": [
+      {
+        "category": "漏洞严重性、修补进度与容器逃逸",
+        "summary": "评论将其定性为严重的 LPE：攻击者已有本地代码执行或容器内进程时，可通过篡改内核内存中的权限状态把自身进程提升为 root，并不需要访问宿主机的 SUID 二进制文件。研究者展示了默认 Docker 容器、无挂载且未额外授予 capabilities 的情况下逃逸至 Ubuntu 22.04/24.04 宿主机 root，因此 user namespace 限制并不能阻止此路径。上游稳定版已有修复，Fedora 已发布更新，但当时许多发行版的默认内核尚未完全跟进；Debian security kernel 则已合入补丁。",
+        "supportid": [
+          "50930261",
+          "50930516",
+          "50929054",
+          "50929405",
+          "50930235",
+          "50929143",
+          "50930206",
+          "50928923"
+        ]
+      },
+      {
+        "category": "kTLS 的性能收益与内核隔离代价",
+        "summary": "争论核心是 kTLS 为减少 TLS 数据路径的开销而置于内核，但这也让网络栈能触及敏感的虚拟内存和 page cache 权限，扩大了内核攻击面。有人主张应把网络栈移出 kernel space，采用 microkernel 式组件隔离与相互不信任；也有人指出，极致性能系统常借助 DPDK 把网络处理移入 user space，关键在于避免 user/kernel context switch，而非内核代码天然更快。另一方认为对 HTTPS 文件传输而言，sendfile 与 kTLS 已能以较低复杂度获得大部分性能，完全由用户态独占 NIC 会妨碍同机普通 daemon 共存；RDMA、SR-IOV+DPDK 可让多个用户态进程直接分配硬件访问。",
+        "supportid": [
+          "50929675",
+          "50930125",
+          "50929816",
+          "50929945",
+          "50930108",
+          "50930226",
+          "50929939"
+        ]
+      },
+      {
+        "category": "Rust 与验证技术并非逻辑漏洞万能药",
+        "summary": "部分评论建议优先将网络栈 Rust-ified，或用证明编译器、eBPF 等受验证实现重写驱动，以减少 C 长期暴露的内存安全问题。反驳者认为本漏洞更接近逻辑错误或组件交互错误，不一定属于 buffer overflow、use-after-free 等 Rust 擅长消除的类别，在 Rust 中也可能被复现。讨论因此形成较务实的结论：Rust 可缩小一类漏洞面，但不是 panacea；同时已有 Asterinas、Aya、smoltcp、Hubris 等 Rust 网络栈或 eBPF/XDP 项目可作为探索方向。",
+        "supportid": [
+          "50929742",
+          "50930020",
+          "50929948",
+          "50930204",
+          "50929481",
+          "50929525",
+          "50929883",
+          "50930464",
+          "50930141"
+        ]
+      },
+      {
+        "category": "裁剪模块以降低攻击面，但维护成本存在",
+        "summary": "一些人认为通用发行版内核编入大量用户永远不会使用的驱动和子系统，是不必要的攻击面；自行编译仅含所需组件的内核可避开未启用的 kTLS 等漏洞。较轻量的操作建议是在启动后设置 modules_disabled，禁止再加载模块；针对本漏洞也可禁用 tls 模块，但 Azure VM 上 mlx5_core 网卡驱动可能依赖它，贸然移除可能影响网络。反方提醒，云环境大规模维护自定义 hardened kernel 成本高，且自定义配置本身也会引入误配置风险，补丁管理仍不可替代。",
+        "supportid": [
+          "50930157",
+          "50929489",
+          "50929538",
+          "50929593",
+          "50930028",
+          "50930425"
+        ]
+      },
+      {
+        "category": "受影响范围取决于 kTLS 启用与硬件配置",
+        "summary": "kTLS 是 Linux 内核中卸载 TLS 加解密的功能，并非所有 Linux 或设备默认启用；Android 通常未启用，部分路由器和服务器也未加载该模块。带有 Mellanox NIC 的机器可能因 NIC 的 TLS offload 自动加载 tls 模块，因此管理员不能仅凭应用是否显式使用 kTLS 判断风险。该问题不是普遍的 TLS 协议缺陷：OpenBSD 没有 kernel-space TLS，FreeBSD 虽有 kTLS 但实现不同，是否存在类似缺陷需单独审计。",
+        "supportid": [
+          "50928974",
+          "50929430",
+          "50929217",
+          "50929851",
+          "50929432",
+          "50930461"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "kTLS（kernel TLS）",
+        "explanation": "Linux 内核中的 TLS 数据加解密与传输卸载机制，可配合网卡硬件 offload 降低网络服务开销。"
+      },
+      {
+        "term": "LPE（Local Privilege Escalation）",
+        "explanation": "本地提权漏洞；攻击者先获得本机或容器内代码执行，再将权限提升至更高权限，例如 root。"
+      },
+      {
+        "term": "RCE（Remote Code Execution）",
+        "explanation": "远程代码执行漏洞；攻击者可经网络等远程入口执行代码，通常比仅有 LPE 更容易成为初始入侵路径。"
+      },
+      {
+        "term": "DPDK",
+        "explanation": "Data Plane Development Kit，一个让用户态程序直接高性能处理网卡数据包的框架，用于减少内核切换开销。"
+      },
+      {
+        "term": "SR-IOV",
+        "explanation": "Single Root I/O Virtualization，一种将单块 PCIe 设备虚拟为多个可分配给虚拟机或进程的虚拟功能的硬件机制。"
+      }
+    ],
+    "context": "DirtyWrap 是披露于 Linux 内核的本地提权漏洞，涉及 kTLS（Linux 内核 TLS 卸载功能）处理 page cache 页面权限的逻辑；报道声称 Linux v4.20 以来的广泛内核版本受影响。攻击者无需通过网络直接利用它：只要能在主机或 Docker（共享宿主机内核的容器运行环境）内运行进程，就可能把该进程提升至宿主机 root，因此它对多租户和容器隔离尤其敏感。漏洞修复已进入部分 upstream stable 与 Fedora、Debian security 等内核包，但发行版部署速度、模块是否自动加载及 Mellanox 网卡 TLS offload 等硬件依赖，决定了实际暴露面。讨论也延续了 Tanenbaum–Torvalds debate（围绕 microkernel 与 monolithic kernel 取舍的经典争论）：高性能内核路径与更小可信计算基之间应如何权衡。",
+    "emoji": "⚠️",
+    "sarcastic_question": "为省几次上下文切换，就把宿主机送给容器？"
+  },
+  "articleSummary": "## 一句话总结\n利用 Linux kTLS 模块在处理 ring buffer 游标时的逻辑漏洞，攻击者可以将只读文件（如 `/bin/su`）的 page cache 篡改为恶意代码，从而在 6 大主流发行版上实现本地提权至 root。\n\n## 正文\n\n### 潜伏八年的内核级\"读写越界\"\n这又是一个影响深远的内核漏洞，代号 \"Dirty Wrap\"（CVE-2026-145930）。它波及了从 2018 年底的 v4.20 到 2026 年 12 月初的 v7.4-rc6 之间几乎所有的 Linux 内核版本。甚至像 RHEL 8.10 这种使用 4.18 内核的发行版，也因为 backport 了相关代码而中招。攻击者利用这个漏洞，能把任何普通用户的权限直接提升到 host root，在容器环境下，这意味著容器逃逸和横向移动。\n\n### 问题出在 kTLS 的设计细节里\n漏洞的根源在于 kTLS（Kernel Transport Layer Security）模块。kTLS 为了性能，会把 TLS record 结构成一个由内存片段组成的 ring buffer。这里有两种数据来源：一种是 `send()` 系统调用拷贝进来的缓冲区，另一种是 `splice()` 直接引用的页面——这通常是文件的 page cache。关键点在于，`splice()` 引用的页面可能是调用者只有读权限的文件。设计者的初衷是好的，但问题出在 ring buffer 的游标管理上。\n\n### 一个原本用于记账的游标被\"玩坏\"了\n核心缺陷在于，内核仅仅依赖一个游标来防止 `send()` 写入那些通过 `splice()` 进来的页面。这个游标原本只是为了记账，标记上一个操作的位置，并没有做严格的边界检查。当 `splice()` 把数据加入 ring 后，游标指向下一个空闲槽位。如果攻击者精心构造 `send()` 的调用，让新数据的起始位置恰好接在上一条记录的末尾，内核就会错误地扩展上一条记录。\n\n### 环形缓冲区的\"回绕\"攻击\n更有意思的地方在于 ring buffer 的特性。当内核扩展记录时，游标被留在了一个空槽上，但数据拷贝却会\"回绕\"（wrap around）。这就导致 `send()` 的数据越过了边界，直接写入了 ring buffer 的第一个条目——也就是那个通过 `splice()` 引用的、只读文件的 page cache。说白了，攻击者通过操纵游标，把一个本该只读的文件页面变成了可写的。\n\n### 从篡改 /bin/su 到获取 Root 权限\n既然能改写只读文件的 page cache，提权就变得顺理成章。攻击者选择的目标是 `/bin/su`，这是一个以 root 权限运行的程序。通过上述漏洞，攻击者把 `/bin/su` 在内存中的页面替换成恶意代码。下次有人运行 `/bin/su` 时，内核就会执行这段恶意代码，直接吐出一个 root shell。在 v6.5 之后的内核上，这个漏洞利用是确定性的；在旧版本上，也只是一个一秒钟就能赢的竞态条件。\n\n### 云环境下的容器逃逸噩梦\n这个漏洞的杀伤力在云原生环境下被放大了。在 Ubuntu 22.04、24.04 和 SLES 16.1 的 AWS 镜像中，系统启动或登录时会自动加载 `tls` 模块。这意味着攻击者即使在容器内部，也能触达这个漏洞，实现容器逃逸。官方已经确认，该漏洞在 6 大主流发行版的默认配置下均有效。\n\n### 修复与临时止血方案\nLinux 社区的反应很快，修复补丁已经在 2026 年 12 月 14 日推送到了各个稳定分支（6.1.195, 6.6.165, 6.12.122, 6.18.68, 7.3.9）。在升级内核之前，最有效的缓解措施是阻止 `tls` 模块加载。注意，光是在黑名单里禁用是不够的，必须用 `echo \"install tls /bin/false\" | sudo tee /etc/modprobe.d/dirtywrap.conf` 这种方式彻底阻断。因为限制非特权用户命名空间并不能完全解决问题，某些发行版会自动加载该模块。"
+}
