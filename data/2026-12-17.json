@@ -2,7 +2,7 @@
   "date": "2026-12-17",
   "total_feeds": 92,
   "success_feeds": 84,
-  "total_articles": 2566,
+  "total_articles": 2597,
   "filtered_articles": 14,
   "articles": [
     {
@@ -25,6 +25,25 @@
       "rank": 1
     },
     {
+      "title": "A Lean introduction to dependent types",
+      "title_zh": "用 Lean 4 理解依赖类型：从 Vect 到矩阵维度约束",
+      "link": "https://eli.thegreenplace.net/2026/a-lean-introduction-to-dependent-types/",
+      "pub_date": "2026-12-17T01:56:00.000Z",
+      "summary": "## 一句话总结\n依赖类型让类型不仅仅描述\"数据是什么\"，还能描述\"数据有多少\"，从而把长度、维度等运行时约束提升到编译期，由类型系统强制把关。\n\n## 正文\n\n### 动态语言的\"宽容\"与静态语言的\"妥协\"\n故事从一个最常见的操作开始：`zip`。在 Python 这种动态语言里，如果两个序列长度不一致，程序通常不会报错，而是默默地截断到较短的那个长度。如果你想要严格一点，得手动加上 `strict=True` 参数，让它在运行时抛出异常。到了 Rust 这里，情况稍微严肃了点，标准库依然采用截断策略，想严格检查？你得去 `itertools` 库里找 `zip_eq`，但这依然是在运行时 panic。这就引出了一个痛点：我们能不能在敲代码的时候，就让编译器拦住这种长度不匹配的错误？毕竟，如果类型能携带长度信息，`zip` 的签名就能强制要求两个输入必须等长。这就是依赖类型登场的时刻。\n\n### 让类型携带长度的 Vect\nLean 4 给出的方案是定义一个 `Vect` 类型。它和普通的 `List` 不同，定义时就带了一个自然数参数 `n`，表示长度。比如 `Vect String 3` 和 `Vect String 4` 就是两个完全不同的类型。基于此实现的 `zipWith` 函数，其签名强制要求两个输入 `Vect` 的长度必须同为 `n`，输出的长度也必然是 `n`。这下好戏开场了：如果你试图 `zip` 一个长度为 3 和一个长度为 4 的 `Vect`，Lean 的编译器会直接报错，告诉你类型对不上。这不再是运行时的 panic，而是编译期的红灯。\n\n### 比 Rust 的 Const Generics 更进一步\n有经验的 Rust 开发者可能会说：\"这有什么稀奇？Rust 的 `const generics` 也能做到，`struct Vect<T, const N: usize>` 不就完事了吗？\" 但问题在于，Rust 的 `N` 必须是编译期常量。而在 Lean 里，依赖类型的威力在于类型可以依赖于运行时的值。文章举了个例子：`makePairs` 函数接收一个运行时参数 `n`，这个 `n` 甚至可以是从命令行参数读进来的，完全未知。但 Lean 的类型系统依然能推导出生成的 `Vect` 长度为 `n`，并安全地传递下去。这种\"运行时的值参与类型推导\"的能力，是 Rust 目前无法企及的。\n\n### 类型签名里的算术题\n更有意思的是，类型里的那个 `n` 不仅能传递，还能做算术。文章展示了一个 `duplicate` 函数，它把每个元素复制一份。输入是 `Vect α n`，输出的类型直接写成 `Vect α (2 * n)`。注意，类型签名里直接出现了乘法运算。Lean 的类型检查器足够聪明，能理解 `2 * 3` 和 `6` 是一回事，也能理解为什么 `zip` 一个长度为 `2 * n` 的列表和一个长度为 `5` 的列表会报错。这种在类型层面进行的逻辑推理，把数据的结构关系表达得淋漓尽致。\n\n### 用\"证明\"消除越界检查\n除了长度匹配，依赖类型还能干掉更头疼的问题：数组越界。文章定义了一个 `getAt` 函数，它除了接收索引 `i`，还要求接收一个参数 `h`，这个 `h` 是一个证明，证明 `i < n` 成立。如果你拿不出这个证明，编译器就不让你调用 `getAt`。这意味着，所有通过编译的代码，在运行时绝对不可能发生越界访问。这种安全性不是靠运行时的 `if check` 堆出来的，而是靠数学证明保证的。虽然我们在外层 API 可能还需要处理 `Option`，但在核心逻辑层，不安全的代码根本无法通过编译。\n\n### Lean 自身的 Vector 实现\nLean 4 标准库里的 `Vector` 就是这一思想的工程化落地。它内部封装了一个 `Array`，并携带了一个证明 `size_toArray = n`。当你用 `#v[1, 2, 3]` 构造它时，Lean 会自动帮你生成证明（`rfl`）。文章举了一个处理二进制数据的例子 `readU16BE`，它接收 `Vector UInt8 2`。当你访问下标 0 和 1 时，Lean 自动帮你证明了它们小于 2，完全不需要显式的边界检查代码。这种\"编译器替你写边界检查\"的体验，既安全又高效。\n\n### 矩阵乘法与零空间的维度\n最后，文章展示了依赖类型在数学领域的杀手级应用：矩阵运算。定义 `Matrix` 时，类型签名里直接包含了行数和列数。矩阵乘法的函数签名直接强制规定：`m1 x n1` 的矩阵只能和 `n1 x n2` 的矩阵相乘，结果维度必须是 `m1 x n2`。这还不是最绝的。文章提到了计算矩阵的\"零空间\"（Nullspace），其基的维度是一个涉及矩阵秩的复杂表达式。在 Lean 里，函数返回值的类型直接写明了维度是 `cols - rank`。这意味着，编译器不仅检查了维度匹配，还验证了线性代数的数学定理。这种将数学属性直接编码进类型系统的能力，是普通泛型语言难以企及的高度。",
+      "source_name": "eli.thegreenplace.net",
+      "score": 15,
+      "depth": 8,
+      "novelty": 7,
+      "category": "engineering",
+      "keywords": [
+        "Lean",
+        "dependent types",
+        "type safety",
+        "Curry-Howard"
+      ],
+      "rank": 2
+    },
+    {
       "title": "Pluralistic: More of something worse (16 Dec 2026)",
       "title_zh": "老板驱动的自动化只会制造更多垃圾",
       "link": "https://pluralistic.net/2026/12/16/see-you-in-2027/",
@@ -41,7 +60,26 @@
         "labor",
         "market power"
       ],
-      "rank": 2
+      "rank": 3
+    },
+    {
+      "title": "Allison Johnson on What It’s Like Using ChatGPT’s Skydive",
+      "title_zh": "ChatGPT Skydive 语音操控实测：安静高效的 AI 助手",
+      "link": "https://www.theverge.com/ai-artificial-intelligence/1056919/chatgpt-skydive-voice-control-hands-on",
+      "pub_date": "2026-12-16T23:46:41.000Z",
+      "summary": "## 一句话总结\nSkydive 的核心价值不在于语音输入，而在于它是一个能“看懂”屏幕、甚至帮你操作其他 AI 的“沉默执行者”，但高昂的算力成本限制了它的日常可用性。\n\n### 它不只是在听，而是在“看”和“想”\nSkydive 目前仅支持 MacOS，且需要 Pro 账户（每月 100 美元）。开启它需要授权录音和录屏权限，虽然 OpenAI 承诺不保存视频内容，但这依然是个高门槛。激活后，屏幕顶部会出现一个常驻控制条。作者一开始对语音控制心存抗拒，毕竟传统的语音助手（如 Siri）总是让人感到紧迫，生怕说错话被误读。但 Skydive 完全不同，它不仅能听懂指令，还能实时分析屏幕内容，甚至拥有独立的鼠标光标，让你随时可以接管控制权。\n\n### “套娃”式操作：让 AI 指挥 AI\n有意思的地方在于，作者测试的第一个任务就展示了 Skydive 的独特逻辑。当时作者正在用 Claude 生成预算表，于是让 Skydive 添加一个名为“sundries”的支出类别。Skydive 并没有直接上手改表格，而是**自己写了一段 Prompt 发给 Claude**，礼貌地请求 Claude 完成修改。这种“计算机控制计算机”的体验既诡异又高效。它证明了 Skydive 不是一个死板的指令执行器，它能根据上下文判断最优解，甚至懂得跨工具协作。\n\n### 真正的“耐心”助手：不打断、不废话\nSkydive 最大的优点是它是个“沉默的伙伴”。传统的语音助手往往急于打断你，或者因为听不懂而报错。Skydive 则像一个耐心的听众，允许你边思考边说话，甚至中途改口。它通过屏幕上的文本气泡或圈画重点来反馈，而不是用语音唠叨。比如在处理日历安排时，它能识别出共享日历上的行程并非作者的 commitments，从而准确判断出空闲时间。这种基于屏幕视觉内容的推理能力，比那些需要全权访问你所有账号数据的 Agent（如 Muse）更让人有安全感。\n\n### 算力账单的痛：几小时耗尽一周配额\n但问题也很现实：成本。这里说的不只是每月 100 美元的订阅费，更是 Token 消耗。Skydive 这种“看屏幕、听指令、跑推理”的模式非常吃算力。作者仅仅用了几个小时处理电子表格，就**消耗了 ChatGPT Pro 计划每周 Token 配额的 75%**。这意味着你很难把它当作一个全天候的后台助手来使用。它更像是一个针对特定复杂任务的“特种兵”，必须在关键时刻精准投放，否则还没干多少活，配额就先见底了。\n\n### 总结：沉默是金，但代价不菲\nSkydive 让人重新审视了人机交互的形态。最好的助手不需要一直跟你对话，它只需要安静地看、听、做。它介于聊天机器人和纯语音指令之间，能处理模糊信息，也能灵活解决问题。虽然目前的算力成本让它难以成为普及的“全能管家”，但它展示了一种令人信服的未来形态：一个能看懂你屏幕、懂得自我决策、且懂得保持安静的 AI Coworker。",
+      "source_name": "daringfireball.net",
+      "score": 13,
+      "depth": 6,
+      "novelty": 7,
+      "category": "ai-ml",
+      "keywords": [
+        "Skydive",
+        "voice control",
+        "ChatGPT",
+        "computer use"
+      ],
+      "rank": 4
     },
     {
       "title": "datasette 1.0a49",
@@ -60,7 +98,7 @@
         "API explorer",
         "permissions"
       ],
-      "rank": 3
+      "rank": 5
     },
     {
       "title": "Variable Tab Widths in Pure CSS",
@@ -79,7 +117,7 @@
         "scroll-driven animations",
         "CSS variables"
       ],
-      "rank": 4
+      "rank": 6
     },
     {
       "title": "Handen uit de mouwen, voordat we compleet de moeder gehackt worden",
@@ -98,7 +136,7 @@
         "vulnerability management",
         "digital autonomy"
       ],
-      "rank": 5
+      "rank": 7
     },
     {
       "title": "What happened to 3dfx",
@@ -117,7 +155,44 @@
         "vertical integration",
         "GPU"
       ],
-      "rank": 6
+      "rank": 8
+    },
+    {
+      "title": "Datasette Enrichments (Datasette Advent Day 16)",
+      "title_zh": "Datasette Enrichments 新增 Agent 自动配置功能",
+      "link": "https://simonwillison.net/2026/Dec/16/datasette-enrichments/",
+      "pub_date": "2026-12-16T23:54:15.000Z",
+      "summary": "Datasette Enrichments 是一个数据表逐行转换工具，支持地理编码、正则表达式提取等操作。最新版本集成 Datasette Agent，可自动建议并配置数据处理流程，简化了原本需要手动设置参数的 enrichments 操作。用户只需描述需求，Agent 即可推荐合适的 enrichment 并预填配置参数。",
+      "source_name": "simonwillison.net",
+      "score": 9,
+      "depth": 4,
+      "novelty": 5,
+      "category": "tools",
+      "keywords": [
+        "Datasette",
+        "enrichments",
+        "agent",
+        "data transformation"
+      ],
+      "rank": 9
+    },
+    {
+      "title": "datasette-enrichments 0.7a0",
+      "title_zh": "Datasette Enrichments 新增 Agent 集成",
+      "link": "https://simonwillison.net/2026/Dec/16/datasette-enrichments/",
+      "pub_date": "2026-12-16T22:37:40.000Z",
+      "summary": "Datasette Enrichments 0.7a0 发布，新增对 Datasette Agent 的支持，允许 Agent 自动建议和配置数据转换操作。Enrichments 是 Datasette 的行级数据处理机制，支持地理编码、正则提取等场景。",
+      "source_name": "simonwillison.net",
+      "score": 7,
+      "depth": 3,
+      "novelty": 4,
+      "category": "tools",
+      "keywords": [
+        "Datasette",
+        "enrichments",
+        "agent"
+      ],
+      "rank": 10
     },
     {
       "title": "This Week in Source Control: 16 December 2026",
@@ -136,7 +211,7 @@
         "Forgejo",
         "security"
       ],
-      "rank": 7
+      "rank": 11
     },
     {
       "title": "Apple + Micron, Sitting in a Tree",
@@ -155,7 +230,7 @@
         "memory",
         "manufacturing"
       ],
-      "rank": 8
+      "rank": 12
     },
     {
       "title": "xkcd 3338: Internet Friends",
@@ -172,7 +247,7 @@
         "xkcd",
         "internet culture"
       ],
-      "rank": 9
+      "rank": 13
     },
     {
       "title": "California Brown Pelican",
@@ -190,7 +265,7 @@
         "wildlife",
         "California"
       ],
-      "rank": 10
+      "rank": 14
     }
   ]
 }
