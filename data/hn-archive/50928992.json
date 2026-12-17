@@ -1,0 +1,106 @@
+{
+  "id": 50928992,
+  "by": "wondersky",
+  "title": "PgBouncer 1.26.2 fixes 10 CVEs, including login with the password 'MD5'",
+  "url": "https://www.pgbouncer.org/changelog.html#pgbouncer-126x",
+  "score": 240,
+  "createdAt": 1797473414,
+  "aiSummary": {
+    "chinese_title": "PgBouncer 修复10个 CVE：哨兵值“md5”竟可作密码登录",
+    "discussion_overview": [
+      {
+        "category": "字符串哨兵值与类型缺失导致认证绕过",
+        "summary": "核心漏洞源于把字符串“md5”当作“不可能匹配的 MD5 hash”哨兵值，却在后续逻辑中将非有效 hash 当作 plaintext password 处理。认证代码同时比较用户输入的 password 与计算出的 hash，因此输入恰为“md5”时可命中哨兵值。评论认为这类以正常数据值承载特殊状态的做法是明显的 code smell，PlainTextPassword 与 MD5Hash 不应可互相赋值。有人将根因归结为 C/C++ 中缺少 tagged union、强类型和可表达 API contract 的机制，促使开发者采用脆弱捷径。",
+        "supportid": [
+          "50929906",
+          "50930243",
+          "50929825",
+          "50935232",
+          "50932905",
+          "50934930",
+          "50931958"
+        ]
+      },
+      {
+        "category": "过期账号、SCRAM 与认证实现的意外交互",
+        "summary": "问题并不只限于旧式 MD5：一项 CVE 也影响 scram-sha-256。默认 auth_query 对超过 PostgreSQL VALID UNTIL 的角色返回 NULL，PgBouncer 随后将其保存成“md5”密码，从而绕过此前针对 CVE-2025-2291 的修复。评论因此反对自行实现密码校验，认为认证与密码过期语义应由数据库内核中的统一实现承担。另有观点指出，连接归属和协议状态本身也是安全边界，适合用基于状态机的 property testing 穷举验证状态转换。",
+        "supportid": [
+          "50934820",
+          "50934346",
+          "50934471"
+        ]
+      },
+      {
+        "category": "防时序侧信道不等于可以滥用正常路径",
+        "summary": "为不存在用户或无密码用户使用格式正确的 dummy password hash，有助于避免通过耗时差异泄露账号是否存在。部分评论认为应刻意走与真实认证相同的计算路径，并可在最终结果上增加 constant-time AND 作为纵深防御。反方则认为，即使目标正确，也不应把“消耗 CPU”的伪状态混入普通认证数据流，因为这正是哨兵值被误解释的入口。讨论以 in-band signaling 作类比：控制信号若与数据共享通道，终会可能被当作真实数据。",
+        "supportid": [
+          "50935252",
+          "50935435",
+          "50935517",
+          "50933184",
+          "50934317"
+        ]
+      },
+      {
+        "category": "实际可利用性与纵深防御",
+        "summary": "有人怀疑数据库和 PgBouncer 通常不会暴露在互联网，因此漏洞的现实风险有限。反驳者指出，攻击者一旦进入内部网络、控制了可连数据库但没有凭据的主机，此漏洞就能消除原有凭据门槛，正是纵深防御应覆盖的场景。数据库服务也常因 Docker 默认端口映射、VPS 防火墙误配或疏忽而意外对外开放。扫描引擎 Shodan 当时已识别约 2.4 万个自报身份的 PgBouncer endpoint，实际暴露面可能更大。",
+        "supportid": [
+          "50933051",
+          "50933295",
+          "50934374"
+        ]
+      },
+      {
+        "category": "PgBouncer 的必要性、连接池模式与替代方案",
+        "summary": "PgBouncer 是 PostgreSQL 的外置 connection pooler：PostgreSQL 每个入站连接通常对应一个进程，频繁建立短连接会带来进程和内存开销。它尤其适合 PHP、Rails 等 per-request worker，或大量副本持有连接却长时间不执行数据库操作的架构；transaction mode 才能有效复用这些空闲连接，session mode 的收益较小且前者使用限制更多。也有人认为应用内 per-process pool 对多数规模已足够，反驳“repository pattern 必然每次查询建连”的说法；但高并发、serverless 或大量服务副本仍往往需要共享池。部分用户因此考虑 PgDog（PostgreSQL 连接池/代理项目），并关注其对 auth_query 与 SCRAM passthrough 的兼容性。",
+        "supportid": [
+          "50932036",
+          "50933765",
+          "50933645",
+          "50931701",
+          "50934147",
+          "50931492",
+          "50935535",
+          "50930728",
+          "50931883",
+          "50933992"
+        ]
+      },
+      {
+        "category": "凭据轮换的生产实践",
+        "summary": "有用户将 PgBouncer 与 HashiCorp Vault（密钥与身份凭据管理系统）结合，通过 inotify 监控文件变化并以 SIGHUP 让 PgBouncer 重载，实现 PostgreSQL 密码轮换。Vault 的 static role 会创建并定期修改数据库角色密码，客户端经 policy 和 vault read 获取凭据，并可由 consul-template 或 vault-template 写入配置。更细粒度的 dynamic database users 会为每次读取创建随机用户名和密码，凭据绑定 lease、TTL 与 max_ttl；续租会延长 PostgreSQL 角色有效期，失效或撤销后删除角色。该模式让 Nomad（工作负载编排器）中的每个应用实例拥有独立数据库凭据，并在重新部署或最长租期结束时被轮换或撤销。",
+        "supportid": [
+          "50934131",
+          "50934270",
+          "50935086"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "auth_query",
+        "explanation": "PgBouncer 用于从 PostgreSQL 查询用户认证信息的 SQL 配置；其返回 NULL 等边界值会直接影响认证流程。"
+      },
+      {
+        "term": "SCRAM-SHA-256",
+        "explanation": "PostgreSQL 支持的基于 Salted Challenge Response Authentication Mechanism 的密码认证机制，比旧 MD5 认证更现代。"
+      },
+      {
+        "term": "transaction mode",
+        "explanation": "PgBouncer 的连接池模式之一：每个事务结束后即可把后端 PostgreSQL 连接归还池中，提升多客户端复用率。"
+      },
+      {
+        "term": "VALID UNTIL",
+        "explanation": "PostgreSQL 角色密码或登录权限的到期时间属性；到期角色在认证查询中可能呈现为 NULL 等特殊结果。"
+      },
+      {
+        "term": "哨兵值（sentinel value）",
+        "explanation": "用一个看似普通的数据值表达特殊状态的编程技巧；若该值可被当作合法输入解释，容易引发逻辑或安全漏洞。"
+      }
+    ],
+    "context": "PgBouncer（PostgreSQL 的轻量级外置连接池）位于应用与 PostgreSQL 数据库之间，把大量短暂客户端连接复用到较少的长期数据库连接，以缓解 PostgreSQL 每连接一个后端进程的成本。1.26.2 版本修复了 10 个 CVE，其中最醒目的一项是认证代码将“md5”用作无效 hash 的哨兵值，却又在某些分支将它当作 plaintext password，造成使用该字符串登录的绕过。该问题还牵涉 auth_query（从数据库取得认证材料的查询）和 PostgreSQL 的 VALID UNTIL（角色有效期）：过期角色返回 NULL 后可能重新触发这一错误状态。讨论也延伸至生产凭据管理：HashiCorp Vault（密钥管理系统）可用 static role 或动态短期数据库用户轮换凭据，而连接池仍需在性能、部署复杂度与认证攻击面之间取舍。",
+    "emoji": "😬",
+    "sarcastic_question": "把无效哈希塞进密码字段，真会没人输入 md5 吗？"
+  },
+  "articleSummary": "## 一句话总结\nPgBouncer 在 1.26 大版本系列中集中修复了十余个严重的安全漏洞，其中最骇人的是攻击者仅凭密码 \"md5\" 或操控连接状态，就能绕过认证冒充任意用户。\n\n## 正文\n\n### 密码竟然是 \"md5\"：一个离谱的认证绕过\n最让人跌破眼镜的漏洞是 CVE-2026-145678。问题出在 `auth_query` 的处理逻辑上：当查询返回的密码为 NULL 时（比如密码过期的用户），PgBouncer 竟然把字符串 `md5` 当作了该用户的实际密码存储起来。这就意味着，只要攻击者知道用户名，直接用密码 \"md5\" 就能登录成功。这个漏洞影响范围极广，覆盖了 `plain`、`md5` 和 `scram-sha-256` 三种认证方式，相当于给所有密码过期的账户留了一把万能钥匙。\n\n### 连接池里的\"偷梁换柱\"\n除了直接绕过密码，还有一类漏洞利用了连接池的时序问题。CVE-2026-145682 就是个典型的例子：在 `auth_query` 执行完毕后，PgBouncer 还没来得及断开验证连接，就先恢复了客户端登录。这时候，客户端如果动作够快，就能\"劫持\"那个正在运行 `auth_query` 的连接，以 `auth_user` 的权限在目标数据库里执行任意 SQL。这主要影响 `plain`、`trust` 等认证方式。\n\n### 事务级池化的\"数据泄露\"风险\n如果你使用的是 Transaction pooling 模式，CVE-2026-145683 值得特别关注。在处理大数据包（比如 `CopyData`）时，PgBouncer 可能在客户端还没发完数据时，就把服务端连接放回池里了。剩下的数据包会被直接发给下一个复用该连接的客户端。这就可能导致数据泄露，甚至让普通用户在另一个数据库里以其他用户的身份执行 SQL。相比之下，默认的 Session pooling 模式则不受影响。\n\n### SCRAM 认证的连环雷\nSCRAM 认证机制这次也成了重灾区。CVE-2026-145680 允许空密码用户直接通过 SCRAM 登录；CVE-2026-145685 则是之前漏洞修复不彻底，恶意后端发送超长 Nonce 依然能导致栈溢出。更严重的是 CVE-2026-107350（1.26.1 修复），攻击者如果知道一个用户的密码，在连接不存在数据库时发送第二个 StartupMessage，就能冒充任意管理员登录。这简直是\"偷梁换柱\"的进阶版。\n\n### 拒绝服务：让 PgBouncer 卡死或崩溃\n除了权限绕过，还有几个 DoS 漏洞。CVE-2026-145686 很有意思：如果存储的是 SCRAM 密钥，攻击者发送一个超长的明文密码，就能让 PgBouncer 崩溃或卡死。CVE-2026-6668 则利用了整数溢出，发送一个声明长度超过 2^31 的包头，能让 PgBouncer 陷入无限循环。考虑到 PgBouncer 是单线程的，一旦卡死，所有客户端都将无法连接。\n\n### 新特性与架构调整\n虽然安全修复是重头戏，但 1.26.0 也带来了一些实用的新特性。最值得一提的是参数追踪的改进，现在默认会追踪 `search_path` 和 `default_transaction_read_only`，解决了 Transaction pooling 下 `SET` 语句影响其他客户端的老大难问题。此外，新增了 `pool_idle_timeout` 配置，能自动清理长期不用的连接池，防止多用户场景下连接数无限增长。还有一个架构变化：移除了老旧的 Online Restart (`-R`) 功能，官方推荐改用 `so_reuseport` 做滚动重启。\n\n### 升级建议\nPgBouncer 团队一口气发布了三个版本（1.26.0, 1.26.1, 1.26.2）来修补这一系列漏洞。如果你正在使用 1.26 之前的版本，尤其是启用了 Transaction pooling 或依赖 `auth_query` 的场景，建议直接升级到最新的 1.26.2。毕竟，谁能想到一个连接池中间件竟然能让你用 \"md5\" 这种密码登录成功呢？安全无小事，赶紧升级才是正解。"
+}
