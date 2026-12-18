@@ -1,0 +1,92 @@
+{
+  "id": 50942178,
+  "by": "toomuchtodo",
+  "title": "Magnolia, a free post-quantum CA operated in Europe",
+  "url": "https://blog.magnolia-ca.eu/hello/",
+  "score": 197,
+  "createdAt": 1797551413,
+  "aiSummary": {
+    "chinese_title": "欧洲免费后量子 CA Magnolia：MTC 落地、根证书与兼容性难题",
+    "discussion_overview": [
+      {
+        "category": "根证书纳入与双轨迁移",
+        "summary": "新 CA 的实际可用性取决于客户端、服务器和各浏览器或 OS 的 root store 同时接受 MTC，而不仅是 CA 能签发证书。Magnolia 可在 2027 年第一季度申请 Chrome Quantum Resistant Root Program 第二阶段，但其他平台尚未明确快速纳入新 MTC 根证书的路径。评论认为未来很多年仍须同时签发 MTC 与传统 X.509，以服务遗留系统；用已有传统根交叉签名新的 PQC 根虽可用于启动或测试，却会削弱后量子保护的意义。欧洲自营免费 CA 也被视为提升 EU 数字主权和全球基础设施韧性的战略补充，而非必然挤压 Let's Encrypt。",
+        "supportid": [
+          "50946042",
+          "50946583",
+          "50946141",
+          "50945309",
+          "50945378"
+        ]
+      },
+      {
+        "category": "PQC 迁移的运维冲击",
+        "summary": "TLS 自动化平台运营者欢迎能真实签发 ML-DSA 与 MTC 证书的 CA，认为当前 PQC 转型宣传多、可测试的生产设施少。困难主要不在已自动化的互联网服务，而在 firewall appliance、load balancer 和陈旧的 Microsoft 工作负载等非 Webserver 场景：它们常不支持 ML-DSA，也缺乏证书自动化能力。MTC 的两阶段机制要求持续自动化、监控 PKI 状态；当证书有效期已缩短至 47 天时，仍依赖日历和 spreadsheet 手工续期的学校、诊所、政府和制造企业将面临更大风险。",
+        "supportid": [
+          "50946011"
+        ]
+      },
+      {
+        "category": "“Post-Quantum”标签是否过度承诺",
+        "summary": "一方质疑“post-quantum”并非像数学定理那样可永久证明的性质：没有已知经典或量子攻击，只代表尚未被攻破，NIST 竞赛中候选方案也曾从后量子候选变成可被经典计算轻易攻破。该观点主张应突出方案经历过多少可信的密码分析，而不是把新颖、研究不足的设计自动冠以 PQC 标签。反驳者指出，公共密钥密码本就没有绝对安全证明，而且实际讨论中的 PQC 多指已研究数十年的 lattice cryptography，并非临时自创方案。争论最终落在术语精确性和证据门槛：应直接说 lattice 或 hash-based cryptography，还是以 PQC 作为“已知量子攻击不构成实用威胁”的工程分类。",
+        "supportid": [
+          "50945619",
+          "50945921",
+          "50946073",
+          "50946125",
+          "50946618",
+          "50946680"
+        ]
+      },
+      {
+        "category": "MTC 的两阶段签发与 ACME 自动化",
+        "summary": "MTC 将证书纳入 Merkle tree 批次，因而有人担心 ACME 客户端是否必须轮询等待下一次 tree head。机制的回答是先立即提供体积较大的 standalone certificate，并以 Link header 指向较小的 landmark-relative certificate；该 URL 会返回 Retry-After，告知客户端紧凑证明何时可用。这样 Kubernetes cert-manager、Caddy 等既有 ACME provisioning hook 不必阻塞部署：服务可立刻启用 TLS，随后在刷新时静默切换为更小的 MTC 证明，以缩小 TLS handshake 传输量。",
+        "supportid": [
+          "50943724",
+          "50943772",
+          "50944703",
+          "50943695"
+        ]
+      },
+      {
+        "category": "按 ccTLD 或组织委托签发的可行性",
+        "summary": "有观点希望 Magnolia 向 ccTLD 运营方发放受限 intermediate certificate，使国家或地区顶级域能自行签发其辖区证书，从而分散负载并提高主权与抗中断能力。X.509 Name Constraints 可把 intermediate 限制在 .example 等域名层级，并可继续下授到更窄的子域；Certificate Transparency 日志也能帮助发现越权签发。问题是实际 validator 对 Name Constraints 的支持不一致，匹配规则复杂，部分实现仅支持不完整或有 bug 的子集，OpenJDK 被特别点名。因此支持者认为应更积极部署此机制，以迫使客户端修复兼容性，而 MTC 本身并不提供这类委托约束。",
+        "supportid": [
+          "50942642",
+          "50943786",
+          "50943770",
+          "50944695",
+          "50945292",
+          "50946213",
+          "50943816"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Merkle Tree Certificates（MTC）",
+        "explanation": "把证书或其证明组织进 Merkle tree 的证书机制，可通过紧凑的 landmark-relative proof 降低传输开销。"
+      },
+      {
+        "term": "ML-DSA",
+        "explanation": "NIST 标准化的基于格密码学的数字签名算法，用于抵抗已知量子计算攻击。"
+      },
+      {
+        "term": "ACME",
+        "explanation": "Automatic Certificate Management Environment，用于自动申请、验证、续期 TLS 证书的协议。"
+      },
+      {
+        "term": "X.509 Name Constraints",
+        "explanation": "X.509 证书扩展，可限制中间 CA 只能为指定 DNS 域名或命名空间签发证书。"
+      },
+      {
+        "term": "root store",
+        "explanation": "浏览器和操作系统维护的受信任根证书列表；未被纳入通常无法获得广泛客户端信任。"
+      }
+    ],
+    "context": "Magnolia 是由 Geomys（欧洲的密码学与安全工程团队）运营、计划免费提供后量子证书的欧洲 CA（证书颁发机构）。它主打 Merkle Tree Certificates（MTC，一种以 Merkle tree 批量承载证书证明的体系）和 ML-DSA（NIST 标准化的抗量子数字签名算法），旨在替代会受 Shor 算法威胁的 RSA、ECC 等传统公钥算法。现有 Web PKI（浏览器与操作系统信任的网页证书体系）高度依赖 root store 纳入和 X.509 兼容性，因此新体系即使能签发证书，也必须取得 Chrome、Safari、Microsoft 等客户端生态的支持。讨论还关联 ACME（自动化证书管理协议）、证书寿命缩短，以及通过 X.509 Name Constraints（限制中间 CA 可签发域名范围的扩展）向 ccTLD（国家或地区顶级域）运营方分权签发的设想。",
+    "emoji": "⚠️",
+    "sarcastic_question": "根库还没信你，后量子证书给谁验？"
+  },
+  "articleSummary": "## 一句话总结\nGeomys 宣布构建欧洲首个免费的后量子 CA（Magnolia），通过 ACME 协议发放 Merkle Tree Certificates，旨在解决后量子签名体积过大导致 Web PKI 无法直接迁移的难题。\n\n## 正文\n\n### 后量子迁移的拦路虎：体积爆炸\n我们正处在一个密码学转型的关键节点。随着量子计算威胁的逼近，向 post-quantum 算法迁移的速度必须比预期快得多。但问题是，post-quantum 签名和公钥的体积远大于传统算法。如果直接在现有的 Web PKI 和 Certificate Transparency 系统中替换算法，会带来巨大的带宽和存储成本。举个例子，一个传统的 ML-DSA-44 证书链加上 CT 大约需要 13.3 kB，这在网络传输中是不可接受的。\n\n### Merkle Tree Certificates 带来的转机\n为了解决这个体积问题，主流浏览器厂商认为 Merkle Tree Certificates (MTCs) 才是未来的方向。这是一种新一代的 X.509 证书，专门设计用来应对后量子签名那“离谱”的体积。核心思路很简单：用 Merkle Tree 结构来压缩证明路径。效果立竿见影——同样的功能，MTC 的体积可以压缩到仅 2,300 字节。既然技术路线确定了，现在的瓶颈就是缺一个能用的 MTC CA。于是，Magnolia 项目诞生了。\n\n### 硬核基础设施与激进的时间表\nMagnolia 由 Geomys 在欧洲运营，承诺永久免费，目标是成为主流 ACME 客户端的内置选项。虽然团队没有承诺具体的 GA 日期，但他们表示进度是以“天和周”来计算的，而不是月。有意思的地方在于，为了支撑这个激进的时间表和长期的安全目标，他们选择了 Crypto4A 的 Hardware Security Modules (HSM)。这是目前后量子准备最先进的硬件，支持 FIPS 140-3 Level 3 验证。更有趣的是，团队计划利用其 post-quantum attestation 功能，提供密码学证明，确保密钥生成过程安全无误。\n\n### 为什么 Geomys 能做这件事？\n说白了，Geomys 做这件事是“专业对口”。他们不仅在 Go 标准库中维护关键密码学代码，还搞定了该代码的 FIPS 140-3 验证（包括首个支持 ML-KEM 的模块）。此外，他们已经在运营高可用的 Certificate Transparency 日志，并参与了 Google 的透明日志见证计划。这些经验让他们有资格申请 Chrome 量子抵抗根程序的早期阶段。团队阵容更是豪华：Filippo Valsorda（Go 密码学库维护者）、Daniel McCarney（ACME 协议联合作者）、Ryan Sleevi（Chrome 安全团队十年老兵）以及 Ben Cartwright-Cox（BGP.Tools 创始人）。\n\n### 欧洲主权与生态愿景\n除了技术本身，Magnolia 还有一个重要的战略定位：欧洲主权。Web PKI 是关键的公共基础设施，欧洲需要拥有独立、强大的运营商。这意味着不仅仅是数据中心在欧洲，运营控制、密钥管理、政策决策和法律框架都必须扎根于此。Geomys 坚持使用自有硬件，旨在为生态提供数字主权层面的可信选择。未来，他们还计划向其他 CA 提供商业服务，以保证项目的长期可持续性，而不需要向终端用户收费。"
+}
