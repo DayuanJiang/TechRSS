@@ -1,0 +1,81 @@
+{
+  "id": 50957204,
+  "by": "MadrasThorn",
+  "title": "Redis Confirms GitHub Breach: Hijacked Accounts Hit Signing Key",
+  "url": "https://knoxcall.com/blog/article/redis-github-breach-package-signing-key",
+  "score": 154,
+  "createdAt": 1797628813,
+  "aiSummary": {
+    "chinese_title": "Redis确认GitHub账号遭劫并波及签名密钥，CI/CD权限模型受质疑",
+    "discussion_overview": [
+      {
+        "category": "以短时身份取代CI/CD固定密钥",
+        "summary": "评论普遍将事故归因于CI/CD中长期存在、权限过大的 secrets，而这些凭据恰好可发布软件或修改基础设施。建议让流水线继承触发者的身份，使用短生命周期、精确 scope 的 JWT 或一次性 token，并通过 MFA 保护用户账号。HashiCorp Vault、OpenBao 等密钥系统可按需发放 dynamic secrets，而 oauth2 proxy 可让 runner 通过临时身份访问目标服务而非持有直连凭据。对于签名操作，评论还主张将私钥留在 HSM 或仅提供 signing operation 的 key vault 中，使流水线无法导出私钥。",
+        "supportid": [
+          "50957396",
+          "50959782",
+          "50957842",
+          "50957911",
+          "50958152",
+          "50959006"
+        ]
+      },
+      {
+        "category": "分离CI与CD，并为正式发布设置人为关卡",
+        "summary": "多名评论者认为 CI 与 CD 不应共享同一流程甚至同一平台：前者只需拉取、构建和测试的低权限，后者才需要接触生产环境。由 GitHub 驱动的流程最好只提交 manifests，而实际变更由独立部署系统执行，从而切断代码托管平台到生产环境的直接高权限路径。正式发布频率通常低于 CI，因此可以承受额外审批、多人确认或 human-in-the-loop 控制。也有人认为关键基础设施和高风险系统确实应牺牲部分速度，但把所有部署退回纯人工或物理介质则被讽刺为倒退。",
+        "supportid": [
+          "50959282",
+          "50957901",
+          "50957797",
+          "50957928",
+          "50958295",
+          "50958991",
+          "50958687"
+        ]
+      },
+      {
+        "category": "GitHub与公开SSO扩大攻击面",
+        "summary": "评论者把 GitHub workflows 和 tests 视为常见攻击入口，并认为大型 GitHub 失陷更像“何时发生”而非“是否发生”的问题。针对 BeyondCorp 式零信任模式，批评集中在许多组织只把服务公开到 Web 加 SSO，却没有落实 device trust、实时授权检查和凭据卫生。结果是原先藏在 VPN 后的过度授权静态凭据，被搬到了安全控制较弱的公共网站上。有人建议把 CI/CD 放进仅能经 VPN 进入的 private VPC，以减少入口数量，也质疑企业账号为何反而不如个人 GitHub 账号安全。",
+        "supportid": [
+          "50958845",
+          "50958344",
+          "50958760",
+          "50958823",
+          "50959101"
+        ]
+      },
+      {
+        "category": "下游构建与受监管部署的供应链焦虑",
+        "summary": "一名用户称其服务器构建脚本因 Redis 公钥下载 URL 改变而失败，说明签名密钥或公钥分发变动会立即影响自动化构建。评估 Carbon MES 的用户则因该系统依赖 Redis 而更加担忧，尤其其场景受 ITAR 等出口管制约束，要求“All Onsite No Network Anything”。尽管 Carbon 被认为较现代、模块化，其庞大依赖图和移除 Redis 的改造成本使替换并不轻松。也有人讽刺性地主张重写所有依赖与 SaaS；反驳意见指出，这只会把同类安全责任转移到自己的内部系统。",
+        "supportid": [
+          "50959409",
+          "50957875",
+          "50958508",
+          "50959530"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "CI/CD",
+        "explanation": "Continuous Integration/Continuous Delivery（持续集成／持续交付）：自动构建、测试并发布软件的流水线，常需访问制品仓库、云资源或生产环境。"
+      },
+      {
+        "term": "Workload Identity Federation",
+        "explanation": "工作负载身份联合：让 CI runner 以短时、受限的身份令牌向云服务或密钥系统换取权限，而非保存长期访问密钥。"
+      },
+      {
+        "term": "HSM",
+        "explanation": "Hardware Security Module（硬件安全模块）：将私钥保存在专用硬件中，可执行签名但通常不允许导出私钥。"
+      },
+      {
+        "term": "BeyondCorp",
+        "explanation": "Google 推广的零信任访问模型，强调依据用户、设备和实时上下文授权，而非仅依赖内网或 VPN 边界。"
+      }
+    ],
+    "context": "Redis（提供内存数据库及相关软件服务的公司）确认其 GitHub 环境遭入侵：攻击者劫持账号，事件波及用于证明软件发布真实性的 signing key。签名密钥一旦被滥用，攻击者可能为恶意软件制作看似可信的签名，因此它是软件供应链中的高价值目标。CI/CD 流水线为自动部署和发布而保存 secrets、云权限或制品发布权限，便利性也使其成为近期频繁被讨论的攻击面。评论进一步指出，依赖 Redis 的 MES/PDM 等工业软件在 ITAR（美国国际武器贸易条例）等合规环境中，会因第三方供应链与联网依赖而面临更高风险。",
+    "emoji": "🔐",
+    "sarcastic_question": "生产签名钥匙都放CI里，还要攻击者找门吗？"
+  },
+  "articleSummary": "## 一句话总结\nRedis 两名工程师的 GitHub 账号被盗，攻击者利用合法身份推送恶意 CI 工作流窃取了签名密钥，迫使其更换了 APT 仓库的 GPG Key。\n\n## 正文\n\n### 攻击入口不是泄露的 API Key，而是被盗的工程师账号\nRedis 在 2026 年 12 月 16 日确认了一起安全事件，核心问题不在于代码仓库里泄露了 API Key，而是两名工程师的 GitHub 账号凭证被盗。攻击者利用这些凭证，向 Redis 的构建管道中推送了恶意的 CI 工作流。最要命的是，其中一个被攻陷的构建环境里，存放着 Redis APT 仓库的私钥。这把钥匙是所有 Debian 和 Ubuntu 用户通过 `packages.redis.io` 安装 Redis 时，`apt-get` 用来验证包合法性的唯一凭证。\n\n### 攻击者在三天内完成了从潜伏到窃取的全过程\n复盘时间线，攻击动作相当紧凑。12 月 13 日，攻击者通过第三方测试结果管理服务的访问密钥切入，读取了存储在那里的凭证。第二天（12 月 14 日）傍晚，攻击者利用被盗的 Token，在至少 9 个公共仓库（包括 RediSearch、RedisJSON 等）推送了 27 次提交。他们先推了一个无害的 `echo hi` 探测工作流，随后推送了 26 个窃取机密的 Payload，并在每次推送后迅速删除分支以掩盖痕迹。Redis 在 12 月 15 日发现异常，紧急禁用了 208 个仓库的 GitHub Actions。\n\n### 恶意工作流利用了“一键导出”的特性\n有意思的地方在于攻击手法。安全公司 Aikido 发现，恶意任务使用了 GitHub Actions 的 `toJSON(secrets)` 表达式。说白了，这招能把当前环境可访问的所有 Secrets 序列化成一个字符串。第一版工作流甚至直接把导出的 Secrets 打印在任务日志里。这种“地毯式轰炸”导致 AWS 凭证、GitHub App 私钥、AI API Token 以及那个关键的 APT 签名密钥全部暴露。虽然 Redis 没确认密钥是否被拷走，但他们选择了最正确的做法：假设密钥已泄露，直接轮换。\n\n### 被劫持账号的隐蔽性远超泄露的密钥\n为什么这次事件比普通的密钥泄露更难防？如果是代码里泄露了 API Key，扫描器一跑就能发现，轮换密钥就完事了。但账号被劫持是另一回事。攻击者继承了工程师的所有权限，看起来就像正常的提交。他们可以挑选冷门时间段推送，甚至删除分支，在几分钟内伪装成正常流量。传统的 Secret Scanner 根本抓不到这种模式，因为代码里根本没有密钥，只有“合法”的操作。问题的根源在于，构建环境既持有签名密钥，又能被普通工程师凭证直接触达。\n\n### 这已是本月第三起针对 CI 的供应链攻击\nRedis 并不是孤例。就在 12 月 5 日，HashiCorp 的两个 GitHub Bot 账号被劫持，导致 HCP Terraform 暂停服务；12 月 15 日，开源项目 bex-co 也遭遇了类似攻击，生产凭证直接被写入了公开日志。安全机构 Phoenix Security 总结得很到位：这是本月大型供应商发生的第三起 CI 入侵事件。三个项目，三个切入点，但结局都一样：CI 任务拥有写权限，且能接触到攻击者想要的核心机密。\n\n### 密钥轮换引发了下游的连锁反应\n12 月 16 日，Redis 更换了开源签名密钥，并在 AWS KMS 中生成新密钥，确保私钥不再留在 CI Runner 里。但有意思的是，第二天（12 月 17 日），很多 Docker 基础镜像和 CI 管道开始报错 `NO_PUBKEY`。这是因为那些锁定了旧 Key 的下游项目，在 `apt-get update` 时找不到公钥。这虽然是个副作用，但也提醒我们：轮换密钥是必须的，但破坏性影响需要提前评估。\n\n### 开发者现在需要做什么？\n如果你是从 `packages.redis.io` 安装的 Redis，必须立刻移除旧 Key 并添加新 Key，否则下次更新就会失败。更重要的是自查环节：检查你的 CI 任务里是否还在使用 `toJSON(secrets)` 这种通配符式的导出方式？你的 CI 写权限是否做到了按仓库、按任务隔离，还是说一个账号就能推送到组织的所有 Secrets？这一系列事件都在告诉我们一个教训：签名密钥和核心凭证，绝不应该放在一个仅凭“账号凭证”就能触达的环境里。"
+}

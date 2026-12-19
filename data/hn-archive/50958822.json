@@ -1,0 +1,94 @@
+{
+  "id": 50958822,
+  "by": "modulovalue",
+  "title": "Three bugs in Anthropic's verified Rattle parser",
+  "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser/",
+  "score": 305,
+  "createdAt": 1797637213,
+  "aiSummary": {
+    "chinese_title": "Rattle三处解析漏洞：验证的是解析器，还是有漏洞的规格？",
+    "discussion_overview": [
+      {
+        "category": "“已验证解析器”的范围与宣传措辞",
+        "summary": "有人在本地构建 Rattle compiler 后，复现了三份最小样例均被错误拒绝的现象，涉及 attribute、trait 的 spec 以及 target for 语法。README 同时说明 surface language 尚无定义完备的 semantics，source 到 MIR 的前端编译链属于 trusted 部分，threat model 也列有前端已知问题。另一方指出 parser 只是 frontend 的一个组成部分，项目确实为 parser 写了形式化内容，不能把“前端未端到端验证”等同于“parser 从未验证”。争议因而集中在保证究竟覆盖何处，以及项目是否把这一边界表达得足够清楚。",
+        "supportid": [
+          "50960450",
+          "50959895",
+          "50960277",
+          "50959401"
+        ]
+      },
+      {
+        "category": "规格与真实意图之间仍有鸿沟",
+        "summary": "批评者认为，从代码或 prompt 自动生成 spec，再用它验证代码，最多是冗余带来的 validation，不能构成独立的 verification。即使 AI 生成的描述、实现和 proof 内部相互一致，也不能证明其表达的是人原本想要的需求；更坏时三者甚至可能分别对应不同对象。支持较温和路线的人承认这种方法价值较低，但认为较小的 spec 可缩小人工 review surface，例如先将 PCI SIG 的规范翻译为可验证描述再实现 PCIe controller。更理想的方向被认为是由高层、可审查的描述确定性地产生 correct-by-construction 代码，而非在低层代码后附加一层证明。",
+        "supportid": [
+          "50959386",
+          "50959716",
+          "50959525",
+          "50959565",
+          "50959550"
+        ]
+      },
+      {
+        "category": "真正难题是业务需求与规划",
+        "summary": "多位评论认为，软件的完整正确性不像数学定理那样可轻易精确定义，因为需求含有大量边界条件、隐含规则和主观判断。将业务流程形式化时，常常不是消除了歧义，而是迫使团队提前面对原先靠人工判断填补的缺口。AI agent 加快交付后，工程师更可能在不理解产品目标的压力下提出彼此微妙矛盾的指令，agent 只能为不可同时满足的目标产出有缺陷的折中结果。还有实际经验称，利益相关者已习惯 agent 从零散资料猜测上下文，反而更不耐烦回答澄清问题；先用规划工具逐项暴露模糊点被视为必要补救。",
+        "supportid": [
+          "50959538",
+          "50959775",
+          "50960399",
+          "50960625",
+          "50959832"
+        ]
+      },
+      {
+        "category": "形式化方法仍可验证具体且有价值的性质",
+        "summary": "工程实践派认为，不应因无法证明全部业务意图就否定形式化方法，它和 unit test、QA 一样是提升置信度的工具而非魔法。对于明确局部性质，可以证明 int64 运算链不会 overflow，或找出导致 overflow 的输入路径；也可排除 float 的 NaN、Inf，或约束字符串长度以匹配 VARCHAR(n)。结合 property test 的技术能证明指定性质成立或生成 counterexample，但前提仍是人先想到该写什么性质。高风险系统可以让人类审查少量核心 spec、采用经过检验的标准，并以大量 agent 对抗测试；但必须准确说明实际验证了什么，不能泛称为完整 formal verification。",
+        "supportid": [
+          "50959741",
+          "50960414",
+          "50960013",
+          "50959876",
+          "50959763"
+        ]
+      },
+      {
+        "category": "语言设计、正交性与 Rust 风格",
+        "summary": "三处问题被概括为 orthogonality violations：若干构造单独可用，却在组合时被无正当理由地禁止，因此有人建议在 spec 中加入可检验的正交性约束，并要求 keyword 与 identifier 明确分离。也有人认为这揭示了缺少定义完备 grammar 与 semantics 的风险，并戏称最终总要发明一门能无歧义描述所有程序行为的语言。Rattle 看起来接近 Rust 并非偶然：它试图逐步接入既有 Rust crate graph，且熟悉的 token 和语法可降低 LLM 理解代码时的摩擦。反方则提醒，除非为每种业务另造语言，语言设计无法免除业务规则本身的未规定性。",
+        "supportid": [
+          "50960147",
+          "50959302",
+          "50959801",
+          "50959575",
+          "50959820",
+          "50959832"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "形式化验证（formal verification）",
+        "explanation": "用数学逻辑、定理证明或模型检查证明实现满足明确形式化性质；结论只覆盖所写规格、建模范围和被信任的组件。"
+      },
+      {
+        "term": "Spec（形式化规格）",
+        "explanation": "以可精确解释的规则描述程序应满足的行为或不变量，是证明的依据，但未必等同于真实业务意图。"
+      },
+      {
+        "term": "Lean",
+        "explanation": "兼具函数式编程语言与 proof assistant（证明助手）功能的系统，可让机器检查数学定理和程序性质的证明。"
+      },
+      {
+        "term": "MIR（Middle Intermediate Representation）",
+        "explanation": "编译器在源代码与后续低层处理之间使用的中间表示；若 source 到 MIR 的转换被信任，该环节便不在证明保证内。"
+      },
+      {
+        "term": "Property test / fuzzing",
+        "explanation": "针对性质而非少量固定样例生成大量输入，寻找 counterexample；它能发现违反已写性质的情况，但无法覆盖未被想到的性质。"
+      }
+    ],
+    "context": "Rattle 是 Anthropic 推出的、采用 Rust 风格语法并面向 AI agent 协作编程的实验性语言，目标是让编译与验证链中的部分性质可由机器证明。原文报告其“已验证”的 parser 存在三处可复现的语法处理缺陷，引发了对验证声明边界的质疑。项目文档承认 surface language 的 semantics 尚未完整定义，且 source 到 MIR（编译器中间表示）的 frontend 转换属于 trusted 区域；但评论者也强调 parser 的局部形式化与整个 frontend 的端到端验证应当区分。讨论进一步连接到 Lean（证明助手）、AI 生成代码和软件需求工程：证明可以严密地约束已表达的性质，却不能自动把模糊、冲突的业务意图变成正确规格。",
+    "emoji": "🧐",
+    "sarcastic_question": "连解析器都没验明，谁来验证“已验证”？"
+  },
+  "articleSummary": "## 一句话总结\n形式化验证能保证 parser 与 spec 完全一致，却无法保证 spec 本身写对了——Rattle 就是一个被验证“正确”但依然存在设计缺陷的典型案例。\n\n## 正文\n\n### 被“验证”过的 Parser 竟然有 Bug？\n\nAnthropic 昨天刚发布了 Rattle，这是一门类 Rust 的新语言，主打卖点是 parser 经过了形式化验证。结果不到一天，有人就在它的语法里挖出了三个 Bug。最讽刺的是，这些 Bug 并不会让验证失效。恰恰相反，parser 严格遵循了 spec，只是 spec 本身写了些“非预期”的东西。比如，在 match 分支里，如果你在字符字面量 `'a'` 前面加个 hint（比如 `#[allow(unreachable_patterns)]`），parser 会直接报错拒绝；但如果你把 `'a'` 换成数字 `1`，它就又能通过了。\n\n### 验证证明了一致性，却没证明意图\n\n这听起来很反直觉：一个“被验证”的 parser 怎么会有 Bug？作者用了一个很形象的笑话来解释，关于数学家怎么抓狮子。方法很简单：你造一个小笼子，自己走进去，然后定义“笼子外面”为“笼子里面”。好了，现在狮子在笼子里，你在笼子外。Rattle 的验证逻辑也是同理。它的证明只保证一件事：Parser 的行为与 Spec（一个可执行的语法定义程序）完全一致。证明没毛病，Parser 也确实照着 Spec 干了。但问题在于，Spec 说的话，可能根本不是作者想表达的意思。\n\n### Hint 的检查越界了\n\n第一个 Bug 出在 Hint 的处理上。Hint 本身不影响程序语义，Rattle 允许在 match arm 前加 hint。但在检查 hint 内部 token 时，检查逻辑“手滑”多看了一眼 `]` 后面的那个 token。如果后面紧跟的是字符串、字符或字节字面量，检查就会失败，导致文件被拒绝。而如果后面是数字，就能侥幸过关。这显然不是设计意图，纯粹是 spec 写“歪”了。\n\n### 关键字 `spec` 的身份危机\n\n第二个 Bug 涉及到关键字命名冲突。Rattle 里有些词（如 `always`、`spec`）既可以是 contract clause 的开头，也可以是普通的名字。在 trait 继承列表的末尾，Parser 看到这些词后面跟着 `{`，就会误以为接下来要写 contract clause 了。这就导致 `trait Shown: spec {}` 这种写法被拒绝，因为 Parser 把 `spec` 当成了 clause 的开始。但你只要在后面加个 `+ Sized`，Parser 就能正确识别出这是 trait bound。这完全是因为 spec 对上下文语境的界定不够精确。\n\n### `for` 的二义性导致解析错误\n\n第三个 Bug 是关于 `for` 的歧义。Rattle 里 `for` 有两种用法：一种是高阶 bound（如 `for<'a> ...`），另一种是针对特定 target 的 contract clause（如 `for \"x86-64-v3\" { .. }`）。当返回类型是 `impl Copy` 这种带 bound 的形式时，Parser 只要看到 `for`，就会默认它是高阶 bound。结果，真正的 target clause `for \"x86-64-v3\"` 就被错误解析，导致文件失败。其实只要检查一下 `for` 后面是不是紧跟 `<`，就能区分这两种情况，但 spec 里没写这个逻辑。\n\n### 形式化验证的真正边界\n\n所以，这到底算不算 Bug？从形式化定义的角度看，Parser 是对的，被拒绝的程序确实“不符合 Rattle 语法”。但从工程角度看，没人会故意设计出“hint 前不能放字符字面量”这种反直觉的规则。这些 Bug 是 spec 编写时的意外产物，而非设计使然。作者最后点题：形式化验证能证明 Parser 忠实于 Spec，但永远无法证明 Spec 忠实于作者的意图。这就像那个狮子笼子，笼子造得再坚固，如果位置放错了，狮子还是抓不住。"
+}

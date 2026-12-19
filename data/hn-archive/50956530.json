@@ -1,0 +1,115 @@
+{
+  "id": 50956530,
+  "by": "V3sr",
+  "title": "Show HN: 107.9 tok/s on one RTX 3090 with Mistral 5 Nano (95B) (chonk.cpp)",
+  "url": "https://github.com/V3sr/chonk.cpp",
+  "score": 162,
+  "createdAt": 1797626413,
+  "aiSummary": {
+    "chinese_title": "chonk.cpp让RTX 3090以RAM卸载运行95B Mistral 5 Nano，107.9 tok/s口径引争议",
+    "discussion_overview": [
+      {
+        "category": "实现机制、性能与质量数据",
+        "summary": "该实现将49.72 GiB的GGUF模型中dense trunk量化为Q8_0，同时保留56个routed expert tensor的原生MXFP4；44.6 GiB experts放在pinned system RAM，仅12.2 GiB缓存在3090显存中，峰值VRAM为21.88 GiB。核心优化不是少传数据，而是趁GPU仍在运行mixer时提前发起PCIe expert transfer：GPU cache miss同为11,064次、输出同为256 tokens时，速度由62.95升至69.64 tok/s。短Python提示词冷启动可达93.09 tok/s、热启动99.41，明显高于stock llama.cpp静态卸载的28 tok/s；WikiText-2相对BF16-MXFP4只增加0.17% PPL，mean KLD为0.00211。v1.1还将32K prefill从412.51提升至1,625.37 tok/s、decode从67.63提升至79.33 tok/s，但新鲜4K提示词的MTP-2 prefill仍约需7秒。",
+        "supportid": [
+          "50956533",
+          "50957952",
+          "50957807",
+          "50957664"
+        ]
+      },
+      {
+        "category": "107.9 tok/s的基准口径与实际价值",
+        "summary": "质疑者认为107.9 tok/s来自重复的4K上下文、仅生成128 tokens的测试，不能充分暴露MoE的expert swapping和长上下文退化；到32K上下文时更接近60—70 tok/s。评论指出只报tokens/s容易落入Goodhart's law：可通过激进quantization、短输出或有利的上下文设计刷高数字，而没有交代模型能力损失和测试条件的标题意义有限。辩护者则认为该数值是concurrency 1而非用高并发堆出，native FP4和较低KLD也说明并非明显牺牲质量；对交互式agentic coding而言，高持续输出速度确实能保持工作注意力。讨论也显示术语尚未统一，tg/s常指token generation，而prompt processing/prefill需要另列指标。",
+        "supportid": [
+          "50957022",
+          "50957121",
+          "50957264",
+          "50958060",
+          "50958121",
+          "50957072",
+          "50957303",
+          "50957101"
+        ]
+      },
+      {
+        "category": "Qwen4与其他本地推理方案的竞争",
+        "summary": "不少用户认为Qwen4 35B MoE已使24GB显存本地推理很快：7900 XTX报告约140—160 tok/s，采用carnelian fork者称可超过200 tok/s，而Qwen3.8 27B常见约30—66 tok/s。具体配置集中在llama.cpp的MTP draft、Flash Attention、Q8_0 KV cache、长context及RAM/SSD offload，说明速度差不只由模型大小决定，也强烈依赖runtime与cache策略。还有4070 12GB配合PolyStrata在262K context维持约140 tg/s的报告；3090用户借助ninfer-3090称可在256K context约200 tok/s，但须卸载部分内容。部分使用者承认这些较小active-parameter模型适合代码浏览和基础编码，却刻意不拿它处理复杂任务，因此速度比较不能替代能力评估。",
+        "supportid": [
+          "50957799",
+          "50957676",
+          "50958419",
+          "50958726",
+          "50958553",
+          "50957971",
+          "50957549"
+        ]
+      },
+      {
+        "category": "本地LLM的成本、硬件与部署取舍",
+        "summary": "运行该Mistral模型的原生MXFP4 experts约需要44.6 GiB pinned RAM，因此24GB显存机器之外通常还需64GB系统内存；32GB内存则得采用更小的expert quant。有人按每天一千万生成tokens估算，若GPU能24小时满载，节省API按量费用可观；但对普通agentic coding，昂贵MacBook或GPU对比每月Claude订阅，回本期可能长达约30个月，且本地通常只能得到Haiku级体验。隐私、内容限制和离线控制则是不同的购买理由，例如有游戏开发者为避开云服务内容审核而使用abliterated Qwen4。eGPU在单卡推理中带宽影响较小，OCuLink可用，但也有人建议直接组mini-ITX或自管服务器以获得更稳固、易维护的方案；长期满载还可能缩短MacBook寿命。",
+        "supportid": [
+          "50957807",
+          "50957610",
+          "50957242",
+          "50958169",
+          "50958228",
+          "50957673",
+          "50957633",
+          "50959100"
+        ]
+      },
+      {
+        "category": "Nvidia、Mistral与Anthropic关系的争论",
+        "summary": "有人因Mistral 5获Nvidia支持而惊讶Nvidia没有自行发布同类高效本地方案，并把它放进Nvidia与Anthropic竞争的叙事中。反驳意见指出，Nvidia主要协助pre-training，Mistral独立完成mid-training和post-training，因此硬件厂商未必具备同等的端到端模型研发能力。尽管Nvidia拥有Nemotron模型线，评论仍认为它恰好反映了Nvidia与frontier lab之间的能力差距。关于所谓与Anthropic“开战”及Jensen被秘密势力操纵的说法，则被斥为缺乏依据的阴谋论；较温和的看法是双方都希望对方的产品对自己成为commodity。",
+        "supportid": [
+          "50957062",
+          "50957637",
+          "50957656",
+          "50958014",
+          "50957951",
+          "50958605",
+          "50958642"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "MoE（Mixture of Experts）",
+        "explanation": "混合专家模型：每个token只路由到部分expert网络，能以较低计算量使用很大总参数量，但本地运行常需频繁调度或卸载expert。"
+      },
+      {
+        "term": "MXFP4",
+        "explanation": "带微缩放因子的4-bit浮点格式；此处Mistral的expert权重原生采用该格式，以减少存储和传输量。"
+      },
+      {
+        "term": "MTP / MTP-2",
+        "explanation": "Multi-Token Prediction，多token预测/草稿机制；一次预测多个后续token以加速decode，MTP-2表示使用两步草稿设置。"
+      },
+      {
+        "term": "prefill 与 decode",
+        "explanation": "prefill是处理输入prompt并建立KV cache的阶段；decode是逐token生成输出的阶段，两者吞吐和瓶颈通常不同。"
+      },
+      {
+        "term": "KV cache",
+        "explanation": "保存注意力层历史Key/Value的缓存；context越长占用越大，Q8_0、Q5_1等设置是对其进行量化以节省显存。"
+      },
+      {
+        "term": "pinned RAM",
+        "explanation": "被操作系统锁定、便于GPU通过PCIe进行DMA传输的系统内存；这里用于容纳无法放入24GB VRAM的MoE experts。"
+      },
+      {
+        "term": "GGUF",
+        "explanation": "llama.cpp生态常用的模型文件格式，支持多种权重量化及CPU/GPU分层卸载。"
+      },
+      {
+        "term": "tok/s（或tg/s）",
+        "explanation": "每秒生成或处理的token数；社区对它是只指生成速度还是同时包含prompt处理速度仍未形成统一缩写。"
+      }
+    ],
+    "context": "Mistral 5 Nano是Mistral AI发布的大型MoE模型，标题所称95B是总参数规模，但推理时只激活部分experts，因此可能在消费级硬件上运行。chonk.cpp是基于llama.cpp（开源本地LLM推理框架）改造的实验性runtime：它把多数MXFP4 experts放入系统内存，并通过PCIe预取和GPU缓存来驱动RTX 3090这类24GB显存卡。发布者的107.9 tok/s来自重复4K文本、128输出token和16K context的decode中位数，而长context、冷启动和prefill会显著较慢，故评论围绕可复现性与真实编码负载展开。讨论的参照物包括Qwen4 35B MoE、Basalt和Strata等本地推理引擎，以及云端Claude等订阅服务；关键取舍是速度、模型能力、内存/电力成本、隐私和维护复杂度。",
+    "emoji": "⚖️",
+    "sarcastic_question": "4K短输出跑出107.9，就等于日常编码了吗？"
+  },
+  "articleSummary": "## 一句话总结\n`chonk.cpp` 通过针对稀疏 MoE 模型的深度优化（动态显存缓存、PCIe 预取、投机解码），在单张消费级显卡上实现了 95B 模型的高效推理，速度比原生 `llama.cpp` 提升了 2.45 倍。\n\n## 正文\n\n### 显存塞不下？那就让 MoE 动起来\n故事的起点是一个经典的\"不可能三角\"：你想跑一个 95B 参数的 Mixture-of-Experts (MoE) 模型，但它光权重就占了 49.7 GiB，而你手里只有一张 24 GB 的 RTX 3090。按照常规逻辑，这根本跑不起来，或者慢如蜗牛。但 MoE 模型有个特性：虽然参数总量大，但推理时每个 token 只激活一小部分专家。`chonk.cpp` 正是抓住了这个特性，没有硬塞模型，而是实现了一套动态 GPU 专家缓存机制。它把热门专家留在显存，冷门专家扔到内存，通过 PCIe 总线按需调度，硬是在消费级显卡上跑起了\"超大模型\"。\n\n### 速度翻倍的秘密：预取与投机解码\n光能跑还不够，关键得快。原生 `llama.cpp` 在处理这种\"显存溢出\"的场景时，解码速度只有 37 tok/s。`chonk.cpp` 做了两件关键的事：一是 Overlapped PCIe Prefetch（重叠 PCIe 预取），在 GPU 计算当前 token 时，CPU 就开始把下一个可能用到的专家权重往显存里搬，掩盖了数据传输的延迟；二是引入了 MTP-2 Draft Model（投机解码），用一个小模型去猜大模型的输出，猜对了就一次验证多个 token。这两招下来，在 RTX 3090 上直接把速度拉到了 108.2 tok/s，相比原版提升了 2.45 倍。\n\n### 硬核数据：从 12GB 到 96GB 的全线碾压\n作者给出的 Benchmark 非常硬核，覆盖了从 RTX 3060 (12GB) 到 RTX PRO 6000 Max-Q (96GB) 的全线显卡。在 RTX 3090 上，跑 `NemoChonk-Nano-95B` 模型，4K 上下文的多样化文本生成达到了 108.2 tok/s，短代码甚至跑到了 119.3 tok/s。如果你有顶级的 96GB 显存显卡，模型可以完全常驻显存，单用户速度飙升至 266.3 tok/s，8 用户并发时总吞吐量更是达到了惊人的 637.4 tok/s。即使是入门级的 RTX 3060，也能跑出 18.3 tok/s 的可用速度。\n\n### 不仅仅是 NemoChonk：Qwen4-35B 的对比实验\n为了证明这套架构的通用性，作者还拿 `Qwen4-35B-A3B` 在 RTX A4000 (16GB) 上做了对比测试。结果很有意思：原生 `llama.cpp` 即使开启了最新的 `--moe-cache-fit` 优化，解码速度也只有 125.4 tok/s。而 `chonk.cpp` 在关闭预取的情况下跑到了 131.9 tok/s，开启预取后更是达到了 133.8 tok/s。更重要的是，作者通过了严格的 \"6/6 exact token parity\" 测试，证明这些优化完全没有牺牲输出的准确性，生成的 token 序列与基准完全一致。\n\n### 质量无损：量化与精度的平衡术\n跑得这么快，是不是牺牲了精度？作者给出了详细的数据。在 WikiText-2 测试中，使用 `Q8_0-MXFP4` 量化格式，其 Perplexity (PPL) 为 5.746，与 BF16 基准的 5.736 几乎一致，KL 散度仅为 0.00211，Top Token 命中率高达 98.1%。在 LiveCodeBench v6 和 GPQA Diamond 等高难度任务上，模型得分分别为 89.1% 和 82.3%。这说明，`chonk.cpp` 的优化是\"无损\"的，它只是更聪明地调度了计算资源，而不是偷工减料。\n\n### 技术实现：一套精心设计的补丁栈\n这背后的技术实现并非简单的\"魔改\"，而是一套逻辑严密的补丁栈。核心包括：Selective Expert Prefill Streaming（选择性专家预填充流），避免全量数据搬运；CUDA Graph Caching，减少 GPU 内核启动开销；以及 GPU Greedy Argmax，把投机解码的验证逻辑也搬到了 GPU 上。作者甚至设计了实验性的 \"Sniper Kernels\"，在 RTX 3090 上进一步压榨性能，把 Warm Decode 速度提升到了 112.7 tok/s。所有的改动都基于 `llama.cpp` 的特定版本，并提供了详细的构建脚本和安装包。\n\n### 局限与未来：Dense 模型不是它的菜\n有意思的地方在于，作者非常诚实地指出了这套方案的局限性。这套优化主要针对 Sparse MoE 模型，因为这类模型天然存在\"专家稀疏激活\"的特性。对于 Dense 模型（如 Llama 3），每个 token 都要激活所有权重，显存带宽瓶颈无法通过缓存策略绕过，所以优化效果有限。未来的路线图（v2.0）非常激进，目标是在 RTX 3090 上实现 180-200+ tok/s 的代码生成速度，这需要更深层次的 Kernel 优化和架构调整。\n\n### 开箱即用：一行命令搞定部署\n对于开发者来说，最实用的部分在于它的易用性。作者提供了预编译的二进制文件，支持 CUDA 12.8 和 Vulkan，安装只需一行命令。启动脚本 `chonk_launch.py` 能够自动检测 GPU 显存层级、操作系统内存和 CPU 核心数，自动配置最优参数。你只需要下载好模型权重（约 51.5 GB），剩下的交给脚本就行。这种\"既要性能极致，又要用户体验丝滑\"的工程化思路，值得所有做推理引擎优化的开发者学习。"
+}
