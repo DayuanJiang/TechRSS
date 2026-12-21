@@ -1,0 +1,160 @@
+{
+  "date": "2026-12-22",
+  "total_feeds": 92,
+  "success_feeds": 84,
+  "total_articles": 2600,
+  "filtered_articles": 11,
+  "articles": [
+    {
+      "title": "The NetBSD Underneath: Xen, NVMM and ZFS",
+      "title_zh": "NetBSD 虚拟化实战：Xen、NVMM 与 ZFS",
+      "link": "https://it-notes.dragas.net/2026/12/21/the-netbsd-underneath/",
+      "pub_date": "2026-12-21T08:35:00.000Z",
+      "summary": "## 一句话总结\n作者通过实测证明，在 NetBSD 上结合 NVMM 或 Xen 使用 ZFS 管理虚拟机磁盘，能以极低的复杂度实现可靠的快照与增量备份。\n\n## 正文\n\n### 十一年前的旧机器，至今还在跑\n故事始于 2021 年的一通电话，客户改动防火墙后，需要作者维护一台自 2010 年就“失联”的服务器。结果令人惊讶：这台机器自 2012 年最后一次重启后一直稳定运行，NFS、SMB、DNS 和邮件服务一切正常。这台“老古董”之所以能活下来，靠的是当年的架构选择：Xen 虚拟化加上基于磁盘分区的独立 RAID。这种架构虽然稳健，但在今天看来，维护成本和灵活性都已过时。\n\n### 现在的首选：NVMM 加上 QEMU\n如果现在手头有一台 amd64 机器，作者的方案变了。他不再折腾复杂的 Xen，而是直接用 NetBSD 内核自带的 NVMM 加速器，配合 QEMU 进程。这种方案的核心优势是“轻”：不需要专门的 Dom0 内核，不用为了加个虚拟机而重启宿主机，甚至不需要复杂的配置管理。虽然 `nvmmctl list` 不会帮你记住半年前的启动命令，但换来的是极低的运维心智负担。作者甚至为此改写了自己的 JailIT! 工具，使其能像 Proxmox 一样跨平台管理 VM。\n\n### 如果非要怀旧，Xen 依然在线\n为了验证当年的手艺是否生疏，作者决定在 NetBSD 11.1 上复刻 2010 年的 Xen 环境。NetBSD 的哲学是“演进而非革命”，Xen 支持依然健在。安装过程依旧硬核：你需要安装 `xenkernel420` 和 `xentools420`，配置 `/boot.cfg` 引导 Xen Hypervisor，再由它启动 NetBSD 作为特权域（Dom0）。虽然步骤繁琐，但好处是配置文件即文档——哪怕一年没碰某个 Guest，打开配置文件就能看到它跑在什么硬件上。\n\n### 真正的痛点：数据怎么备份？\n当年的架构有个致命缺陷：每个 Guest 都有独立的 RAID 分区，扩容和备份简直是噩梦。现在的解决方案很简单：ZFS。作者曾对 ZFS 的前途持怀疑态度，但十五年后，ZFS 反而成了他最信赖的数据恢复工具。在 NetBSD 上，只需 `modload zfs` 就能启用。ZFS 的妙处在于，它把“管理磁盘”变成了“管理数据集”。\n\n### 给虚拟机插上 ZFS 的翅膀\n实战环节，作者展示了如何用 ZFS 卷（Volume）作为 Xen Guest 的磁盘。他在 ZFS 池中创建了一个 1G 的卷 `/dev/zvol/dsk/labvms/guest0`，并在 Xen 配置文件中直接指向它。Guest 内部看到的依然是标准的 `xbd0` 设备。作者在 Guest 里写入测试文件，然后在宿主机上对 ZFS 卷打快照。这一步看似简单，却解决了传统虚拟化中“磁盘属于谁”的模糊界限问题。\n\n### 增量复制：从快照到验证\n最精彩的环节在于验证增量备份。作者先做了一个全量快照 `@first`，通过 `zfs send | zfs receive` 将其发送到备份池。接着，他在原卷写入新数据，再打快照 `@second` 并进行增量发送。为了验证数据的完整性，他没有直接挂载原卷，而是启动了一个隔离的 Xen Guest，将备份池的只读卷挂载给它。结果毫发无损：两个版本的文件都在。这证明了 ZFS 在 NetBSD 虚拟化场景下的实战价值——你不需要复杂的商业备份软件，几行命令就能搞定跨机数据迁移。",
+      "source_name": "it-notes.dragas.net",
+      "score": 17,
+      "depth": 9,
+      "novelty": 8,
+      "category": "engineering",
+      "keywords": [
+        "NetBSD",
+        "Xen",
+        "NVMM",
+        "ZFS"
+      ],
+      "rank": 1
+    },
+    {
+      "title": "Shape vs Position",
+      "title_zh": "开普勒第一定律：偏心比椭圆更重要",
+      "link": "https://www.johndcook.com/blog/2026/12/21/shape-vs-position/",
+      "pub_date": "2026-12-21T15:09:10.000Z",
+      "summary": "开普勒第一定律通常被理解为\"行星轨道是椭圆\"，但这个表述忽略了更关键的事实：太阳不在椭圆中心。水星是行星中轨道偏心率最大的，但其轨道几乎无法与圆区分开——真正的显著特征是太阳偏离圆心。矮行星 Eris 的轨道偏心率很大，椭圆形状明显，但更值得注意的是太阳并不在轨道中心。作者通过可视化指出：与其说\"行星沿椭圆绕太阳运动\"，不如说\"行星沿偏心圆绕太阳运动\"更接近直觉——偏心（off-center）比椭圆形状本身更值得关注。",
+      "source_name": "johndcook.com",
+      "score": 10,
+      "depth": 4,
+      "novelty": 6,
+      "category": "engineering",
+      "keywords": [
+        "Kepler",
+        "ellipse",
+        "orbital mechanics",
+        "astronomy"
+      ],
+      "rank": 2
+    },
+    {
+      "title": "The biggest CRT ever made: Sony’s PVM-4300",
+      "title_zh": "史上最大 CRT 电视 Sony PVM-4300 的传奇故事",
+      "link": "https://dfarq.homeip.net/the-biggest-crt-ever-made-sonys-pvm-4300/?utm_source=rss&#038;utm_medium=rss&#038;utm_campaign=the-biggest-crt-ever-made-sonys-pvm-4300",
+      "pub_date": "2026-12-21T12:00:50.000Z",
+      "summary": "Sony PVM-4300（日本型号 KV-45ED1）是史上最大的 CRT 电视，45 英寸显像管提供 43 英寸可视面积，重达 450 磅，1990 年在美国售价 4 万美元（相当于 2026 年的 10 万美元）。该机型采用 IDTV 技术提升画质，通过帧缓冲和运动检测实现逐行扫描效果，画质优于普通 CRT 但不及后来的 HDTV。由于需要手工组装，价格是 Sony 次高端机型（29 英寸）的 8 倍。1990 年经济衰退期间仅进口美国 20 台，实际销量成谜。2024 年 12 月，YouTuber Shank Mods 发布视频记录了从日本一家即将搬迁的餐厅抢救并翻新一台 PVM-4300 的全过程，证实至少有一台实物存世。",
+      "source_name": "dfarq.homeip.net",
+      "score": 8,
+      "depth": 3,
+      "novelty": 5,
+      "category": "other",
+      "keywords": [
+        "CRT",
+        "Sony",
+        "PVM-4300",
+        "retro-hardware"
+      ],
+      "rank": 3
+    },
+    {
+      "title": "NYC’s venture capitalists need to love themselves",
+      "title_zh": "纽约 VC 的自我矮化困境",
+      "link": "https://www.anildash.com/2026/11/03/nyc-venture-capitalists-love-themselves/",
+      "pub_date": "2026-12-21T17:28:05.000Z",
+      "summary": "纽约科技生态在过去五年增长了 23%，而湾区同期流失了科技岗位，但本地投资者却持续向鄙视这座城市的西海岸资本低头。作者批评这种自我矮化行为既损害社区尊严，也在商业上短视——成为少数几家巨头基金的\"feeder fund\"毫无差异化优势。真正的机会在于押注本地创业者，构建独立于硅谷资本控制的退出路径，并公开支持那些愿意为这座城市发声的政治领袖。",
+      "source_name": "anildash.com",
+      "score": 7,
+      "depth": 3,
+      "novelty": 4,
+      "category": "opinion",
+      "keywords": [
+        "venture capital",
+        "New York City",
+        "Silicon Valley",
+        "tech ecosystem"
+      ],
+      "rank": 4
+    },
+    {
+      "title": "Gadget Review: Cheap ZigBee Presence Detector ★★★★☆",
+      "title_zh": "一款 £1.85 的 ZigBee 人体传感器实测",
+      "link": "https://shkspr.mobi/blog/2026/12/gadget-review-cheap-zigbee-presence-detector/",
+      "pub_date": "2026-12-21T12:34:42.000Z",
+      "summary": "AOYAN AY-204Z 是一款售价 £1.85 的被动红外人体传感器，通过 ZHA 协议可即插即用接入 HomeAssistant。设备使用 CR2450 纽扣电池供电，支持灵敏度调节和时间参数配置，但不具备毫米波雷达等高级功能。作者认为这是典型的",
+      "source_name": "shkspr.mobi",
+      "score": 5,
+      "depth": 3,
+      "novelty": 2,
+      "category": "tools",
+      "keywords": [
+        "ZigBee",
+        "HomeAssistant",
+        "presence detector",
+        "smart home"
+      ],
+      "rank": 5
+    },
+    {
+      "title": "A Link To Links About Links",
+      "title_zh": "链接是网页的灵魂，也是思想的载体",
+      "link": "https://blog.jim-nielsen.com/2026/links-links-links/",
+      "pub_date": "2026-12-21T19:00:00.000Z",
+      "summary": "",
+      "source_name": "blog.jim-nielsen.com",
+      "score": 5,
+      "depth": 3,
+      "novelty": 2,
+      "category": "opinion",
+      "keywords": [
+        "hyperlinks",
+        "hypertext",
+        "web"
+      ],
+      "rank": 6
+    },
+    {
+      "title": "Weekly Update 535: Live From Oslo With Stefán",
+      "title_zh": "HIBP 团队用 AI 写代码的实践与成本思考",
+      "link": "https://www.troyhunt.com/weekly-update-535/",
+      "pub_date": "2026-12-21T17:40:04.000Z",
+      "summary": "",
+      "source_name": "troyhunt.com",
+      "score": 5,
+      "depth": 3,
+      "novelty": 2,
+      "category": "other",
+      "keywords": [
+        "HIBP",
+        "AI coding",
+        "Codex",
+        "cost"
+      ],
+      "rank": 7
+    },
+    {
+      "title": "How to install an app on your Commodore 64",
+      "title_zh": "1986 年：从杂志上逐行敲入你的第一个程序",
+      "link": "https://www.anildash.com/2026/10/08/install-an-app-commodore-64/",
+      "pub_date": "2026-12-21T17:28:05.000Z",
+      "summary": "文章以 1986 年的视角，详细记录了在 Commodore 64 上安装一个游戏的完整流程：骑车去商场购买 COMPUTE!'s Gazette 杂志，手动输入 Automatic Proofreader（31 行 BASIC）、MLX 工具（约 100 行）和 Survivor 游戏本体（345 行十六进制代码），总计约 8 小时。文中对比了当时与现在软件获取方式的巨大差异——从每月 2-3 个程序、无评分无评论、需手动输入，到今天 App Store 一键下载。文章还展示了可交互的 Survivor 游戏模拟器，以及 C64 屏幕（320×200）与 iPhone Duo 内屏（2670×1878）的像素对比。作者最后半开玩笑地提议恢复用 \"programs\" 指代人类手写的软件，以区别于机器生成的代码。",
+      "source_name": "anildash.com",
+      "score": 5,
+      "depth": 2,
+      "novelty": 3,
+      "category": "other",
+      "keywords": [
+        "Commodore 64",
+        "retro computing",
+        "software distribution",
+        "BASIC"
+      ],
+      "rank": 8
+    }
+  ]
+}
