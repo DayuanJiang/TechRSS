@@ -1,0 +1,83 @@
+{
+  "id": 50979750,
+  "by": "todsacerdoti",
+  "title": "A 17 year old macOS bug",
+  "url": "https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug",
+  "score": 127,
+  "createdAt": 1797793213,
+  "aiSummary": {
+    "chinese_title": "macOS 清除 UF_COMPRESSED 后暴露原始压缩数据的17年遗留缺陷",
+    "discussion_overview": [
+      {
+        "category": "问题归属：install(1) 还是文件系统设计",
+        "summary": "评论者认为，install(1) 尝试为未修改文件设置标志本身未必是根因；更严重的是文件系统允许清除“已压缩”标志，却不解压文件也不拒绝该操作。这样的状态组合会使文件的逻辑内容与其压缩元数据脱节。Apple 的 HFS 源码注释表明，清除 UF_COMPRESSED 而跳过解压是有意保留的调试通道，用于检查原始压缩文件。有人因此认为它更像长期存在的调试后门，而不是单纯偶发实现错误。也有人指出，系统本可在解压后保留 compression xattrs 供调试，从而兼顾正常语义和取证需求。",
+        "supportid": [
+          "50980464",
+          "50980543",
+          "50981497",
+          "50981790"
+        ]
+      },
+      {
+        "category": "HFS/APFS 兼容层与 Resource Fork 遗产",
+        "summary": "多位评论者将问题追溯到 HFS+ 的旧式压缩布局：压缩内容可能借助 Resource Fork 风格的存储方式，而 Apple 在迁移到 APFS 时保留了这套兼容机制。现代 APFS 中，Resource Fork 通常表现为 com.apple.ResourceFork 这个 extended attribute，而 HFS+ 会将其映射回磁盘上的传统 fork。压缩相关的 decmpfs 数据也仍在 Resource Fork 与 com.apple.decmpfs 等位置之间分流，评论者怀疑这主要是历史兼容成本所致，而非当前技术上的必要性。虽然 Rez 和 Xcode 的 Carbon Resources 构建环节已属遗留功能，仍有 AppleScript 扩展和部分 Audio Unit 等场景需要处理这些旧格式。",
+        "supportid": [
+          "50981009",
+          "50981013",
+          "50983192",
+          "50981772",
+          "50981827",
+          "50981709"
+        ]
+      },
+      {
+        "category": "“透明压缩”在 POSIX API 下并不透明",
+        "summary": "有开发者称，数年前曾发现 HFS 压缩文件的类似行为，并被告知这是预期工作方式：直接操作 flags 时，调用者必须采用与压缩层兼容的方式。该开发者已为相关行为添加测试，说明此问题并非只会在 install(1) 的狭窄路径中出现。评论者据此认为，某些 POSIX 文件 API 能绕过或破坏压缩层的抽象，所谓透明压缩并没有对所有接口成立。另有人补充，APFS 将这些内容视为 metadata，因而无法享受普通数据块的 deduplication 等能力，进一步暴露了兼容层的特殊待遇。",
+        "supportid": [
+          "50982786",
+          "50982804"
+        ]
+      },
+      {
+        "category": "证书包的上游来源与更新链",
+        "summary": "讨论还延伸到 macOS 的 /etc/ssl/cert.pem：它被 curl、git 等命令行工具使用，且看似由 OpenBSD 提供。OpenBSD 的该证书包以 Mozilla CA root store 为基础，并定期同步；其 dbupdate 工具已可通过 cron 自动更新。评论者澄清，许多独立 CA bundle 最终都源自 Mozilla 的根证书计划，差别在于 Apple 似乎经由 OpenBSD 获取副本，而非直接同步。有人建议定期导出 Apple 自己维护的系统证书库并覆盖 /etc 中的文件，但尚不清楚 Apple 选择这条供应链的具体原因。",
+        "supportid": [
+          "50981418",
+          "50981482",
+          "50982589",
+          "50981566"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "UF_COMPRESSED",
+        "explanation": "macOS/HFS 文件标志之一，表示文件由系统压缩机制管理；错误清除它可能让系统不再自动解压内容。"
+      },
+      {
+        "term": "Resource Fork（资源叉）",
+        "explanation": "经典 Mac 文件除 Data Fork 外的附加数据区域，旧版应用曾用它存图标、资源和结构化数据；现代 macOS 多以 xattr 兼容表示。"
+      },
+      {
+        "term": "extended attributes / xattrs（扩展属性）",
+        "explanation": "附着在文件上的键值元数据；macOS 用 com.apple.ResourceFork、com.apple.decmpfs 等属性保存兼容性资源和压缩信息。"
+      },
+      {
+        "term": "decmpfs",
+        "explanation": "macOS 的文件透明压缩元数据与解压机制，记录压缩形式及相关数据位置。"
+      },
+      {
+        "term": "HFS+ / APFS",
+        "explanation": "HFS+ 是 macOS 的旧文件系统，APFS 是其后继文件系统；后者保留了部分前者的 fork、属性与压缩兼容语义。"
+      },
+      {
+        "term": "Rez",
+        "explanation": "Apple 旧式资源编译器，可将 .r 资源描述编译为 Resource Fork 格式或嵌入普通数据内容。"
+      }
+    ],
+    "context": "这篇文章考察 macOS 的 Unix 文件安装工具 install(1) 与文件透明压缩机制的交互：当工具改动 UF_COMPRESSED（压缩状态标志）时，文件可能保留压缩字节却失去由系统自动解压的标记。该机制源于 HFS+（macOS 的旧文件系统）时代的 decmpfs（透明压缩元数据机制）和 Resource Fork（经典 Mac 的附加文件数据区），并被 APFS（Apple File System，macOS 的现行文件系统）以 extended attributes（附加文件元数据）形式延续。争议焦点不是某个命令是否单独写错，而是文件系统为何允许不一致状态；Apple 源码中的注释显示这条路径原本服务于调试原始压缩数据。文章还以 /etc/ssl/cert.pem 这类系统文件为例触及供应链问题：Apple 命令行环境所用的 CA bundle（证书颁发机构根证书集合）似乎经 OpenBSD 的副本间接追随 Mozilla 根证书计划。",
+    "emoji": "🪦",
+    "sarcastic_question": "调试后门留了17年，谁还敢叫它透明压缩？"
+  },
+  "articleSummary": "## 一句话总结\nmacOS 的 `install -C` 命令在处理 HFS 压缩文件时存在一个 17 年的 Bug，错误地清除了 `compressed` 标志，导致系统底层 API 将原本有内容的文件误判为空文件。\n\n## 正文\n\n### macOS 双重信任库引发的“幽灵”故障\n故事的起因是一起影响深远的安全事件：eMudhra 中间 CA 证书泄露。为了在 CI/CD 环境中彻底封杀这些受损证书，作者编写了一个 GitHub Action，试图从 macOS 的 `/etc/ssl/cert.pem` 中移除相关证书。这看似是个简单的文本处理任务，却在几周后引发了诡异的现象：Git 和 curl 开始报错，提示无法加载证书文件，错误信息是 `error setting certificate verify locations`。奇怪的是，文件明明存在，权限也正常，甚至文件内容在本地验证也是完好的。\n\n### 逻辑上的“不可能三角”\n面对报错，作者首先排查了 `libcurl` 的源码。报错源于 `X509_STORE_load_locations` 函数调用失败。按理说，这个函数失败只有两种可能：要么文件不可读，要么文件内容格式损坏。但现实情况是，文件既存在又可读，且内容经本地验证完全合法。这就陷入了一个死胡同：系统 API 认为一个有效的文件是无效的。唯一的线索在于时间点：故障只出现在更新了 macOS 26.7.3 的 CI 镜像上，而这个版本恰好修复了证书问题。\n\n### 隐藏在 `install -C` 里的陷阱\n破局的关键在于脚本中的 `install -C` 命令。原本的逻辑是：如果 Apple 的更新已经修复了证书，且修复后的文件内容与我们要写入的完全一致，`install -C` 就应该是个“空操作”（no-op），直接跳过。但事实并非如此。作者敏锐地捕捉到 `install` 手册中关于“file flags”的描述。这里的 flags 并非指文件权限（mode），而是 BSD 系统特有的文件标志。通过 `ls -lO` 命令查看，发现原文件带有一个未公开的标志：`compressed`。\n\n### HFS 压缩机制的非透明真相\n原来，macOS 自 2009 年起就实现了 HFS 压缩（APFS 继承了这一特性）。为了节省空间，系统会将文件压缩，并将压缩数据存储在 Resource Fork 或 `com.apple.decmpfs` 扩展属性中，同时给文件打上 `UF_COMPRESSED` 标志。正常情况下，这对用户是透明的。但问题在于，当 `install -C` 发现目标文件内容与源文件一致时，它虽然没改文件内容，却调用了 `chflags(2)` 清除了 `compressed` 标志。这就好比把书的目录撕了，告诉读者书还在，但系统却不知道去哪找内容了。\n\n### 一个标志位引发的“空文件”惨案\n这个 Bug 的核心逻辑链非常清晰：一旦 `compressed` 标志被清除，文件系统就不再认为这是一个压缩文件。此时，文件原本存放压缩数据的 Resource Fork 还在，但数据 fork（主数据流）却是空的。结果就是，当程序尝试读取文件时，系统直接返回空内容，而不是去解压 Resource Fork 里的数据。对于 `X509_STORE_load_locations` 来说，它读到了一个 0 字节的文件，自然判定为无效。这解释了为什么文件看起来存在，内容却“消失”了。\n\n### 跨越 17 年的遗留代码 Bug\n这是一个典型的“特性”变成 Bug 的案例。HFS 压缩机制设计巧妙，但在与 `install` 命令的交互中出现了致命漏洞。`install -C` 的本意是优化性能，避免不必要的元数据更新，却意外破坏了压缩文件的完整性。这个 Bug 至少潜伏了 17 年（从 10.6 引入压缩特性算起），直到这次特定的安全修补场景才被触发。它提醒我们，在处理系统底层特性时，哪怕是看似无害的元数据操作，也可能引发意想不到的连锁反应。"
+}
