@@ -1,0 +1,88 @@
+{
+  "id": 51022963,
+  "by": "erfanzar",
+  "title": "Show HN: Inferrax – Rust and Metal 4.1 LLM engine running 95B MoE in 23 GiB",
+  "url": "https://github.com/erfanzar/inferrex",
+  "score": 192,
+  "createdAt": 1798034413,
+  "aiSummary": {
+    "chinese_title": "Inferrax：按需加载 MoE，让 Mac 用23GiB运行95B模型",
+    "discussion_overview": [
+      {
+        "category": "按需专家加载显著降低内存占用",
+        "summary": "该引擎不把完整 MoE checkpoint 预先塞入统一内存，而是将 MLX SafeTensors 以只读 mmap 保留在存储中，按路由结果把所需 expert 权重装入有固定上限的 Metal slab。SLRU 缓存旨在保护高频 expert，避免长 prompt 的一次性扫描挤掉热数据；路由阶段还会与 attention 和共享 FFN 的执行并行触发 I/O。给出的 Mistral Large 5 95B-A7B 数据显示，19 GiB expert cache cap 下峰值为23.2 GiB、无 swap、91.1 tok/s，28 GiB warm working set 时为160.1 tok/s，核心价值是让32—48 GiB级别 Mac 有机会运行磁盘上46.55 GiB的稀疏模型。",
+        "supportid": [
+          "51022991",
+          "51024702",
+          "51025072",
+          "51023368"
+        ]
+      },
+      {
+        "category": "速度与量化质量仍需独立验证",
+        "summary": "公布的 Qwen4-35B-A3B 结果称，普通 greedy decode 可达约181—183 tok/s，配合 DFlash2 speculative decoding 可达227—275 tok/s，且宣称与 greedy 输出 bit-exact parity。评论者认为仅给出内存压缩和吞吐还不够：MXFP4 对共享投影的量化可能影响分布质量，应补充 KLD 等指标，才能在 LocalLLaMA 等重视量化损失的社区站得住脚。实际体验也并不一致：一位 M3 MacBook Pro 用户称 Inferrax 慢于 Splash；另有人指出 M5 的 prefill 能力和 MTP 等优化依赖新架构，M1—M4 测试不能直接否定 M5 的结果。",
+        "supportid": [
+          "51024044",
+          "51023820",
+          "51024741",
+          "51024857",
+          "51023285"
+        ]
+      },
+      {
+        "category": "Apple Silicon限定与硬件升级取舍",
+        "summary": "项目目前是 Apple Silicon/macOS 专用，因为 GPU kernel 直接使用 Metal Shading Language，M5 上还依赖 Metal 4.1 NAX 的 tensor_ops::matmul2d，并通过 Objective-C bridge、Mach phys_footprint 和 Accelerate 接入系统能力。即使 Apple Silicon 硬件能运行其他操作系统，Asahi Linux 要支持它仍需将后端重写为 Vulkan/Honeykrisp，因此不是简单移植。老款 M1 Max 用户尤其关心实际表现和长上下文退速：有人报告改版 Splash 可在短上下文约120 tok/s、30k context 时降至约50 tok/s；也有人认为新芯片虽未必拥有压倒性内存带宽，却能凭 GPU/ANE 利用率和 prefill 改进拉开差距。",
+        "supportid": [
+          "51023383",
+          "51023750",
+          "51024445",
+          "51023285",
+          "51023308",
+          "51024872"
+        ]
+      },
+      {
+        "category": "本地推理引擎竞赛与实际易用性",
+        "summary": "评论者将 Inferrax 放进快速涌现的专用本地推理引擎生态中，称这类工具相对 llama.cpp、vLLM、SGLang 等通用引擎可带来约2—3倍 decode 和 prefill 速率，并建议通过引擎目录按 GPU、内存和模型筛选。也有人质疑这是否只是继 harness 之后又一轮拥挤赛道，甚至认为在 frontier model 和 vibe coding 普及后，定制软件会迅速变成一次性产物；反方则强调本地可用性本身值得投入。安装流程暴露了现实摩擦：Hugging Face CLI 默认以 blobs 与 snapshots 目录间的 symlink 缓存文件，Inferrax 无法解析，需用 `hf download --local-dir` 下载实体文件；此外目前仅支持少数模型家族和文本输入。",
+        "supportid": [
+          "51024874",
+          "51025242",
+          "51025287",
+          "51025694",
+          "51025105",
+          "51025251"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "MoE（Mixture of Experts）",
+        "explanation": "混合专家模型：每个 token 只路由并激活少量 expert，而非执行全部参数；适合通过按需加载降低常驻内存。"
+      },
+      {
+        "term": "SLRU",
+        "explanation": "分段 LRU 缓存策略，将近期访问与高频访问对象分层，减少一次性访问淘汰热 expert 权重。"
+      },
+      {
+        "term": "MXFP4",
+        "explanation": "带微缩放信息的4位浮点量化格式，用更低内存存储和计算权重，但需要额外评估精度损失。"
+      },
+      {
+        "term": "speculative decoding",
+        "explanation": "推测解码：小型 draft model 先生成候选 token，再由主模型批量验证，以提高生成吞吐。"
+      },
+      {
+        "term": "MTP（Multi-Token Prediction）",
+        "explanation": "多 token 预测机制，模型一次预测多个后续 token，可与验证/回滚流程结合来加速解码。"
+      },
+      {
+        "term": "SafeTensors",
+        "explanation": "常用于模型权重的安全张量文件格式；此处直接 mmap 读取 MLX checkpoint，而非经 Python 运行时加载。"
+      }
+    ],
+    "context": "Inferrax 是一个面向 Apple Silicon 的 Rust 本地 LLM inference runtime，直接调用 Metal（Apple 的 GPU 计算 API）与 Metal 4.1 NAX 张量运算，并兼容 OpenAI/Anthropic 风格服务接口。它针对 Mistral Large 5 95B-A7B 等稀疏 MoE 模型：虽然模型磁盘文件约46.55 GiB，但每个 token 仅会选中少量 expert，因此可只将当前所需权重载入 GPU 缓存，避免 Apple MLX（Apple 的机器学习框架）整模型加载导致统一内存和 swap 压力。项目还用 MXFP4 等量化压缩共享权重，并以 DFlash2 和 MTP 等候选生成、验证机制提高 token 输出速度。讨论的关键争议不是能否运行，而是吞吐声明能否跨硬件复现、4-bit量化是否保持质量，以及这种专用 Metal 实现是否值得以跨平台性为代价。",
+    "emoji": "🚀",
+    "sarcastic_question": "省下内存之后，量化丢掉的智商谁来测？"
+  },
+  "articleSummary": "## 一句话总结\nInferrax 利用“有界选择性专家驻留”策略和 Metal 4.1，在 23 GiB 内存中跑起了 95B MoE 模型，且推理速度比 Apple MLX 快 1.55 倍。\n\n## 正文\n\n### 传统运行时的内存焦虑\n跑过大模型本地推理的开发者都遇到过这个问题：模型参数量一大，内存瞬间爆表。像 Mistral 5 95B-A7B 这种 MoE 模型，磁盘上占用 46.55 GiB，用 Apple MLX 加载直接吃掉 42.6 GiB 内存。即使你用的是 64 GiB 的 M5 Max，系统也不得不划出 5.2 GiB 的 Swap 空间，性能自然大打折扣。如果是 32 GiB 的低配机型，直接 OOM 没商量。但问题是，MoE 架构虽然参数量巨大，可每个 Token 实际只激活极少一部分专家——具体来说，512 个路由专家里只有 10 个在工作，激活率仅为 1.95%。\n\n### 换个思路：只加载真正需要的\nInferrax 的核心思路其实很简单：既然 98% 的参数在推理时用不上，为什么非要全部加载到显存里？作者采用了“有界选择性驻留”策略。简单说，SafeTensors 分片通过 `mmap` 只读挂载，非路由共享权重在加载时直接重量化为 `MXFP4` 格式（从 4.31 GiB 压缩到 2.27 GiB）。至于那些路由专家，只有在 Router 算出 Top-K 结果后，系统才会发起多线程 I/O 把缺失的专家读进来。与此同时，GPU 正在并行处理 Attention 和共享 FFN，I/O 延迟被完美掩盖。\n\n### 用硬限制换稳定性\n更有意思的地方在于它的内存管理设计。Inferrax 实现了一个硬边界的 SLRU GPU Slab 池，你可以通过参数 `--expert-cache-mib` 严格限制专家缓存的大小。比如在 36 GiB 的 M5 Pro 上，你可以把缓存上限设在 19 GiB，加上共享权重和 KV Cache，总物理内存占用死死卡在 23.19 GiB。这完全在硬件承受范围内，不会触发任何 Swap。如果内存更紧张，把缓存调小到 12 GiB，虽然速度会掉到 25.5 tok/s，但依然能稳定运行，不会像传统引擎那样因为频繁 Swap 导致系统卡死。\n\n### Metal 4.1 带来的性能红利\n解决了内存问题，还得解决计算效率。Inferrax 直接基于 Metal 4.1 从零手写了内核，没有依赖 Python 或 MLX 运行时。它使用了 `quant_nax_hyb_128x64` 做 Prefill，用 4-row SIMD `quant_simt_q512` 做 Decode，并集成了 DFlash2 和 MTP 两种投机解码策略。实测数据很亮眼：在 Qwen4-35B-A3B 模型上，Inferrax 跑出了 182.8 tok/s，比 Apple MLX 快了 2.2 倍；如果开启 DFlash2 投机解码，速度甚至能飙到 274.9 tok/s。\n\n### 量化精度与速度的平衡\n当然，量化总是伴随着精度损失的风险。Inferrax 提供了从 `native` 到 `int4-row` 的多种量化选项。作者在 Mistral 5 95B-A7B 上做了全词汇表的 KL 散度测试：默认的 `native` 模式精度无损，而 `mxfp4` 模式虽然平均 KLD 上升到 0.07791，但 Top-1 预测一致率依然保持在 86.5%，且推理速度提升到了 160.1 tok/s。对于追求极致速度的开发者，这显然是个值得接受的权衡。\n\n### 开箱即用的工程体验\n除了核心引擎，Inferrax 在工程化上也做得相当完善。它内置了一个零依赖的 OpenAI/Anthropic 兼容服务器，你甚至可以直接把 Claude Code 指向本地端口来使用。此外，它还提供了一个非常酷炫的终端 Telemetry HUD，用 Braille 图表实时显示吞吐量波形和内存占用。架构上，它目前支持 Mistral Large 5、Qwen4 MoE 和 Qwen3.5 系列，最高支持 131,072 Token 的上下文窗口。对于想在本地 Mac 上跑大模型，又受困于内存瓶颈的开发者，这确实是一个值得尝试的方案。"
+}
