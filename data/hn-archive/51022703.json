@@ -1,0 +1,83 @@
+{
+  "id": 51022703,
+  "by": "cromka",
+  "title": "Claude 5.6 kills guaranteed JSON outputs and bills you when it fails",
+  "url": "https://www.notebookcheck.net/Anthropic-announces-Claude-5-6-kills-guaranteed-JSON-outputs-and-bills-you-when-it-fails.1485918.0.html",
+  "score": 107,
+  "createdAt": 1798038016,
+  "aiSummary": {
+    "chinese_title": "Claude 5.6取消保证 JSON 输出，失败重试仍收费",
+    "discussion_overview": [
+      {
+        "category": "约束解码本可保证语法合法",
+        "summary": "多位评论者认为，保证 JSON 或 JSON Schema 的语法合法性并非让模型“更聪明”，而是在采样阶段实施 constrained decoding。解码器可根据当前位置的 grammar 屏蔽不合法 token，只允许会形成合规 JSON 的 token 被选中；这一做法也能用于让 Transformer chess engine 只生成合法棋步。因而，LLM 存在概率性并不能解释为何不能保证格式：格式约束与答案内容是否正确是两回事。有人指出这项技术已是多年成熟方案，不必专门重写模型 decoder。",
+        "supportid": [
+          "51023266",
+          "51023417",
+          "51023759",
+          "51023695",
+          "51023963",
+          "51023455"
+        ]
+      },
+      {
+        "category": "格式保证可能掩盖语义错误",
+        "summary": "反对强制约束的一方认为，模型若本来要产出坏格式，往往意味着它已被复杂提示词或任务本身弄糊涂了。此时 token pinning 虽可把输出塞进 schema，却可能把原本可被捕获的失败转成看似合格、实则荒谬的业务数据。Schema 中的自由文本字段还可能使模型持续生成，直到超时；通过长度上限或惩罚终止会给结果引入额外偏差。因此，一些人宁愿 validator 报错并中止，也不愿接收结构正确但内容错误的响应。",
+        "supportid": [
+          "51024039",
+          "51023950",
+          "51023967",
+          "51023686"
+        ]
+      },
+      {
+        "category": "应用端重试与修补的成本回归",
+        "summary": "评论者担心，失去服务端 guaranteed JSON 后，API 使用者必须自行检测、清洗和重试，从而让一次结构化任务变成不确定次数的付费调用。旧做法包括删掉 JSON 前的客套文字、补齐截断的引号和括号，或以 deterministic parser 验证后最多重试 N 次。也有人称在早期 GPT-4/GPT-5 时代，这类重试在生产环境很少连续失败，但仍意味着客户端需承担工程复杂度和额外账单。预填 assistant 的“{”可以降低模型输出说明文字的概率，却不能替代对完整 schema 的硬约束。",
+        "supportid": [
+          "51023011",
+          "51023849",
+          "51023652",
+          "51023024",
+          "51023065",
+          "51023428"
+        ]
+      },
+      {
+        "category": "取消功能的动机存在争议",
+        "summary": "批评者将此举称为 enshittification，怀疑厂商借失败重试增加收入，甚至以“赌博”比喻供应商既控制成功概率又按调用收费。技术层面的猜测则指向新 tokenizer、模型架构变化、强制 fingerprinting 或 safety guardrail：这些机制可能令原有约束输出难以接入，或在输出后修改内容。另一种较温和的看法认为，模型遵循指令已足够可靠，且 agent 与 harness 通常会自行验证 JSON，因此 request-response 式 structured outputs 已成遗留 API，厂商未必有逐次调用收费的动机。讨论并未提供证据确认任何一种解释。",
+        "supportid": [
+          "51023697",
+          "51023704",
+          "51023759",
+          "51024038",
+          "51023645",
+          "51023215",
+          "51023324",
+          "51023400"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Constrained decoding（约束解码）",
+        "explanation": "在生成每个 token 时按 grammar 或 schema 屏蔽非法候选，使输出在语法层面始终符合指定格式。"
+      },
+      {
+        "term": "Structured outputs（结构化输出）",
+        "explanation": "API 按 JSON Schema 等预定义结构返回结果的能力，供程序直接解析而非处理自然语言文本。"
+      },
+      {
+        "term": "JSON Schema",
+        "explanation": "描述 JSON 对象字段、类型、嵌套结构和约束的规范，可作为约束采样与输出验证的依据。"
+      },
+      {
+        "term": "Token masking（token 掩码）",
+        "explanation": "在采样时把不允许生成的 token 概率置为不可选，是实现格式约束的一种机制。"
+      }
+    ],
+    "context": "Claude 5.6 是 Anthropic 的 Claude 大语言模型 API 版本；标题所称的变化是其不再承诺 JSON 等结构化输出必然符合 schema，同时失败调用仍可能计费。此前的 structured outputs 通常通过 constrained decoding（按形式语法限制每一步 token 选择）实现，因此能保证 JSON 的语法和字段结构，而不保证抽取、分类或推理内容在业务上真实正确。没有这项服务端能力时，开发者需用 parser、validator 和 retry loop（验证并重试流程）处理前缀废话、截断 JSON 等故障。争论也关联 agent（可多步调用工具的 LLM 应用）与 harness（外层验证和编排框架）是否已足以在客户端取代专门的结构化输出接口。",
+    "emoji": "🎰",
+    "sarcastic_question": "连括号都不能保证，还敢按失败次数收费？"
+  },
+  "articleSummary": "## 一句话总结\nAnthropic 在 Claude 5.6 中取消了 JSON 结构化输出的强制保证，不仅失败照常计费，还引入了隐形 Token 消耗和更严苛的 Rate Limit，迫使开发者为了更大的 Tool 上限而牺牲稳定性。\n\n## 正文\n\n### 承诺失效：Claude 5.6 不再保证 JSON 格式正确\nAnthropic 悄悄更新了文档，给开发者泼了一盆冷水。Claude 5.5 之后的模型（包括 Claude 5.6）不再保证输出一定符合你定义的 JSON Schema。这意味着，如果你依赖 API 返回完美的结构化数据，现在可能会收到一堆乱码或半成品的 JSON。好消息是，这次切割是按版本号来的，Claude 5.5、Fable 5.2 和 Mythos Preview 不受影响，除非你显式把请求路由到新模型，否则旧的 Schema 请求不会自动跳到新版。\n\n### 失败的代价：成功状态码下的\"有毒\"数据\n更坑的地方在于失败的表现形式。当 Claude 5.6 无法匹配 Schema 时，API 的 HTTP 状态码依然是成功的，只是偷偷在返回体里塞了一个 `schema_enforcement_failed` 的标记。这就导致应用层可能收到空响应、残缺的 JSON，甚至直接吞掉后续排队等待执行的 Tool Call。官方 SDK 不会自动重试，也不会报错，开发者必须手动检查每一个输出。不同平台的行为还分裂了：Amazon Bedrock 会直接拒绝错误调用，而 OpenAI 兼容模式则会误导你说是响应长度超限。\n\n### 计费陷阱：为失败买单，还要为\"隐形\"文本付费\n如果说错误处理只是麻烦，那计费规则就是实打实的损失。Anthropic 明确表示，即使 Schema 匹配失败，客户依然要为这次失败的请求付费。这甚至包括 Batch Job 中标记为 \"succeeded\" 的任务。更离谱的是，模型在生成 JSON 或调用 Tool 之前，会在后台生成一些\"隐形文本\"，这些文本不会返回给你，但会计入 Token 消耗。因为这些隐形 Token 也算进响应限制，官方现在建议把 `max_tokens` 预算翻倍，否则输出很容易被截断。\n\n### 体验降级：幻觉填充、列表截断与流式传输卡顿\n即便 Claude 5.6 真的输出了合法的 JSON，开发者还得面对一堆新怪癖。新模型可能会为了填补缺失字段而编造细节，或者直接忽略你提供的可选数据，甚至把列表截断到只剩一项。如果你发送了太多不同的 Schema，会迅速耗尽组织的编译时间配额，触发 Rate Limit 或过载错误，甚至连之前编译好的 Schema 也会被连累拦截。流式传输（Streaming）也变差了，会出现长达 30 秒的卡顿，而且一旦开启结构化输出搭配网页搜索，引用来源（Citations）就会彻底消失。\n\n### 权衡与取舍：用稳定性换更高的 Tool 上限\n当然，Anthropic 也不是完全没给甜头。新模型把 Tool 调用的硬性上限从 20 个提升到了 256 个，移除了旧版的一些复杂度限制，对固定预设值的遵循也更忠实。而且 Anthropic 承诺不会通过别名或默认回退机制把请求静默重路由到新版本。但归根结底，升级到 Claude 5.6 意味着一场不对等的交易：你要用原本可靠的格式保证，去换取更高的并发上限，同时还得自掏腰包为失败和隐形 Token 买单。"
+}
