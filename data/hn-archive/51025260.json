@@ -1,0 +1,117 @@
+{
+  "id": 51025260,
+  "by": "solaarphunk",
+  "title": "Beating optimized CUDA with ordinary Rust",
+  "url": "https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/",
+  "score": 193,
+  "createdAt": 1798045812,
+  "aiSummary": {
+    "chinese_title": "VectorWare称普通 Rust/SIMD 胜过优化 CUDA：抽象、硬件与适用边界之争",
+    "discussion_overview": [
+      {
+        "category": "Warp 不是“就是 SIMD”",
+        "summary": "讨论的核心分歧是：GPU warp 虽可视作一组同步执行的 ALU lanes，因此适合用向量化直觉理解，但不能直接等同于 CPU SIMD 指令序列。反对者指出，GPU 还涉及 shared memory、sub-warp 操作、warp scheduling、寄存器资源分配及条件分支下的掩码执行；这些都会使 kernel 的编程和调优方式不同于 CPU SIMD。争论中还纠正了“一个 SM 同时只能运行一个 warp”的说法：现代 NVIDIA GPU 的单个 SM 可有多个 warp scheduler 并发调度多个 warp。也有人认为 Volta 之前整个 warp 只有一个 PC 是其向量机本质的有力证据，但承认新架构的每线程 PC 与栈已增加了 SIMT 特征。",
+        "supportid": [
+          "51025858",
+          "51027314",
+          "51026570",
+          "51026998",
+          "51027098",
+          "51027722",
+          "51027562"
+        ]
+      },
+      {
+        "category": "为何高层 Rust 能快过 CUDA，尚待性能归因",
+        "summary": "许多人认为“普通 Rust”超过手写优化 CUDA 违反直觉，要求披露究竟是哪部分算法、代码生成或内存访问获得改善。项目方表示已经知道原因，但将留待后续文章说明，因此当前结论难以独立评估。评论同时提醒，CPU/GPU 性能从不只取决于是否用了 SIMD：CPU 上还受前端取指和解码、branch prediction、out-of-order 调度、execution ports、寄存器压力和 spill 等微架构细节影响。一个 C++26 `std::simd` 移植实验得到相同 checksum，速度也与 Rust 接近，暗示优势可能更来自所采用的向量化/算法策略而非 Rust 语言本身。",
+        "supportid": [
+          "51026481",
+          "51026884",
+          "51026648",
+          "51026057",
+          "51027621"
+        ]
+      },
+      {
+        "category": "可移植 GPU 编程的愿景与现实限制",
+        "summary": "支持者认为把普通 Rust 程序编译成 GPU kernel、而非要求大量 CUDA 扩展，是理想的开发体验；该项目称编译速度大致与普通 CPU 代码相当，并聚焦 Rust 以便持续改进自身代码。实际用户询问它能否用于 Rust 原生的 molecular dynamics、cuFFT 集成和 computational chemistry 工作流，以及相较手写 CUDA kernel 有何收益，说明生态适用性仍未清楚。批评者则指出展示多为无 I/O、数据已在设备端、使用 unified memory 或大 HBM 的经典 kernel；普通机器常见的 8GB VRAM 一旦发生 VRAM 到 RAM 的溢出，会因 page fault、带宽和延迟导致 thrashing，破坏 GPU occupancy。另有开发者主张 WebGPU 跨平台支持很重要，且不少任务根本不需要 GPU 加速。",
+        "supportid": [
+          "51026189",
+          "51026251",
+          "51026610",
+          "51026861",
+          "51027230",
+          "51027871",
+          "51026408",
+          "51027579"
+        ]
+      },
+      {
+        "category": "基准图与标准化可比性",
+        "summary": "有人质疑图中 CPU 基线从 98 到 867 Billion cell updates/s 大幅变化，按直觉同一个基线不应随 GPU 选项波动近九倍。解释是每一行都在对应 GPU 所在的不同机器上运行 CPU 版本，高端 GPU 通常也配套更强 CPU，因此这不是单一固定基线。评论建议直接在图表柱旁标注 CPU 型号，以避免读者误把跨机器数据当作同机对照。语言工具链层面，C++ `std::simd` 被认为在 C++26 中进展较快，而 Rust 的 `portable_simd` 仍需 nightly；不过 Rust SIMD intrinsics 自 2018 年起已稳定，且有库可使用。",
+        "supportid": [
+          "51027203",
+          "51027292",
+          "51027358",
+          "51026057",
+          "51026371",
+          "51026494"
+        ]
+      },
+      {
+        "category": "商业模式与 NVIDIA 护城河争论",
+        "summary": "项目方明确称编译器本身不是好生意，也不计划靠咨询获利，而是用相关技术提高自身 inference、training 和 RL 的 GPU 利用率，并探索 ML 之外的 GPU 用例。部分评论将可自动生成或轻易编写 kernel 视为 NVIDIA CUDA 护城河削弱的信号，并提到 Trainium、TPU 与 ASIC 等替代硬件。反方认为 NVIDIA 不自建晶圆厂不等于不会设计芯片，其芯片、系统和 CUDA ecosystem 的综合壁垒仍很深；即便用户不写 CUDA，NVIDIA 仍能卖 GPU。也有人强调 CUDA 对很小任务的启动与调度开销本就未必占优，这一案例未必能推导到 LLM 等长时间运行工作负载。",
+        "supportid": [
+          "51027028",
+          "51027345",
+          "51026058",
+          "51026183",
+          "51025923",
+          "51026172",
+          "51026257",
+          "51027379",
+          "51026139"
+        ]
+      },
+      {
+        "category": "生物信息学的现实需求",
+        "summary": "DNA sequencing 从业者希望将文中的 Smith-Waterman 实验发展为完整的开源 DNA aligner，因为现有 NVIDIA GPU 加速 aligner 被认为是闭源的。评论指出，现代 aligner 往往还依赖 Burrows-Wheeler transform；实际经验中，从 Smith-Waterman 转向 BWT 方案可将一次比对从一分钟降到一秒。项目方回应目前没有计划进入该领域，理由是并非该方向专家。这体现了漂亮的 benchmark 与可维护、端到端领域产品之间仍有很大距离。",
+        "supportid": [
+          "51026549",
+          "51026905",
+          "51027403"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "SIMD / SIMT",
+        "explanation": "SIMD 是单指令处理多个数据元素的向量执行方式；SIMT 是 GPU 以大量逻辑线程呈现、但常按 warp 锁步执行的模型。两者相似但在控制流、调度和内存层次上并不等价。"
+      },
+      {
+        "term": "warp",
+        "explanation": "NVIDIA GPU 的基本执行组，通常包含 32 个 lanes/线程并由硬件共同调度；分支分歧时常通过掩码或 predication 序列化处理。"
+      },
+      {
+        "term": "SM（Streaming Multiprocessor）",
+        "explanation": "NVIDIA GPU 内部执行计算的处理器单元，包含多个 warp scheduler、寄存器文件和 shared memory，可并发驻留和调度多个 warp。"
+      },
+      {
+        "term": "VRAM / HBM",
+        "explanation": "VRAM 是 GPU 专用显存；HBM 是带宽很高、常用于数据中心 GPU 的堆叠显存。工作集超出显存而回退到系统 RAM 时，性能可能严重下降。"
+      },
+      {
+        "term": "collectives / NCCL / GPUDirect",
+        "explanation": "collectives 是 all-reduce 等多 GPU 协同通信操作；NCCL 是 NVIDIA 的集合通信库；GPUDirect 让 GPU 更直接地与网卡、存储或其他设备协作，以减少 CPU 参与。"
+      },
+      {
+        "term": "Smith-Waterman / Burrows-Wheeler transform",
+        "explanation": "Smith-Waterman 是局部 DNA 序列比对动态规划算法；Burrows-Wheeler transform（BWT）是许多现代序列比对器用来建立高效索引和快速搜索的技术。"
+      }
+    ],
+    "context": "该文章来自 VectorWare（尝试将 Rust 程序编译为 GPU kernel 的团队），其主张以普通 Rust 代码和向量化思路，可在某些 benchmark 中击败优化过的 CUDA 实现；相关项目涉及 Hyalite（被用作基准的开源高性能计算项目）及将 Rust 标准库能力带到 GPU 的编译技术。讨论建立在 CUDA（NVIDIA 的 GPU 编程平台）长期被视为 NVIDIA 硬件上性能基准这一前提上，因此重点追问其胜出的具体优化，而非仅接受语言层面的宣传。争论还牵涉 GPU 的 SIMT 执行模型、CPU SIMD 向量化、跨 GPU 通信，以及数据能否装入显存这一应用边界。更广泛地，这被放入 AI inference、训练成本和专用加速器竞争的背景中：编程栈更可移植是否会削弱 CUDA 的软件锁定，仍与 NVIDIA 的芯片和系统优势是两个不同问题。",
+    "emoji": "🤔",
+    "sarcastic_question": "只测大显存无传输，普通用户也算赢 CUDA吗？"
+  },
+  "articleSummary": "## 一句话总结\nVectorWare 证明了一个惊人的可能性：只要做好 CPU 端的并行和 SIMD 优化，普通的 Rust 代码不仅能跑在 GPU 上，甚至能跑赢专门为 GPU 手写的 CUDA 代码。\n\n### CPU 快的代码，GPU 上也快？\n通常我们认为，CPU 和 GPU 是两个完全不同的世界。CPU 讲究多线程、SIMD 指令、减少锁竞争和缓存命中；而 GPU 则是几千个线程、手写 Kernel、精心管理显存。这导致一套代码很难同时适应两边，通常得重写。但 VectorWare 做了一件打破常规的事：他们把 Rust 的标准库、线程、async 甚至 SIMD 都搬到了 GPU 上。在这个模型里，一个 Rust 线程对应一个 Warp，一个 SIMD lane 对应 Warp 的一个 lane。这意味着，你在 CPU 上遵循的最佳实践——多线程、SIMD、少竞争、数据局部性——在 GPU 上同样适用。\n\n### 不改一行代码，性能提升 10 倍\n为了验证这个理论，他们试了一个 Mandelbrot 集合的计算程序。这代码完全是为 CPU 写的：用 `std::thread` 拆分行，用 Portable SIMD 一次算 32 个像素。结果在 NVIDIA DGX Spark 上，这代码在 GPU 上跑得比 CPU 快 10 倍。这说明了什么？只要代码本身符合高性能范式（足够并行、向量化），它就能无缝迁移到 GPU 并获得加速，完全不需要你去写什么 CUDA Kernel。\n\n### 为什么 BLAKE3 刚移植时反而变慢了？\n但并不是所有代码都能\"无痛\"加速。BLAKE3 这个高性能哈希算法就是个反例。直接把它的 CPU 版本扔到 GPU 上，性能从 31.3 GB/s 暴跌到 8.1 GB/s。问题出在哪？BLAKE3 为了适配特定 CPU 架构（如 x86 AVX），手写了特定的 SIMD 代码，这在 GPU 上根本跑不起来，直接退化成标量运算。解决办法很简单：把手写的 SIMD 换成 Rust 的 Portable SIMD。这一改，GPU 吞吐量直接飙升到 76.8 GB/s，比 CPU 快了 2.5 倍。\n\n### 线程粒度太细，GPU 也会\"堵车\"\n光有 SIMD 还不够。BLAKE3 原本的任务调度是按几 KB 的小块分给线程，这在几十个核的 CPU 上没问题，但在有几百个线程的 GPU 上，线程们把时间都花在协调任务上了。解决办法也很直观：把任务块变大。把每个线程的工作量加到 2 MiB 后，吞吐量涨到了 95 GB/s。这再次印证了那个逻辑：GPU 虽然并行能力强，但更怕频繁同步，给足它\"大块\"的独立工作才是正解。\n\n### 优化 GPU，竟然连 CPU 也沾光\n更有意思的是，为了 GPU 做的优化，反哺到了 CPU 上。作者为了解决显存读取不连续的问题，改写了内存访问逻辑，让数据读取更集中。这个改动让 GPU 性能达到了 103.3 GB/s。但这还没完，这段为 GPU 写的 Portable SIMD 代码，拿回 CPU 上跑，竟然比 BLAKE3 原版手写的 NEON 指令还快。单核快 20%，20 核满载时也能快 2%-5%。这打破了\"GPU 优化代码只能用于 GPU\"的刻板印象。\n\n### 真正的挑战：对决手写 CUDA\n光跟 CPU 比没意思，真正的对手是高度优化的 CUDA 库。作者选了生物信息学里的经典算法 Smith–Waterman。这可是 NVIDIA 的\"亲儿子\"，Hopper 架构甚至专门加了 DPX 指令来加速它。对手是 CUDASW++ 4.0，由大学研究员和 NVIDIA 工程师联手打造，针对不同显卡架构分别手写了 Kernel。这基本上代表了 GPU 性能优化的天花板。\n\n### Safe Rust 击败了 CUDA 的\"魔改\"\n结果令人咋舌。作者基于 Rust 现有的 CPU 库 `hyalite`，只做了三件事：换成 Portable SIMD、实现 CUDASW++ 的多序列搜索策略、调整内存访问以利用 DPX 指令。最终，这套完全由 Safe Rust 写成、没有用任何 Unsafe 代码的程序，跑出了 1,729 GCUPS 的成绩。而那个专门为 GPU 量身定制的 CUDASW++，成绩是 1,629 GCUPS。普通的 Rust 代码，赢了。这不仅是性能的胜利，更是开发模式的胜利：你不需要再去啃 CUDA 那套复杂的内存管理和指令集，用你熟悉的 Rust 并行范式，就能达到甚至超越专家级 CUDA 的水平。"
+}
