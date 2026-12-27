@@ -1,0 +1,90 @@
+{
+  "id": 51052680,
+  "by": "ejboy",
+  "title": "Project Skymetal: Incrementally Porting Bazel from Java to Rust",
+  "url": "https://github.com/bazelbuild/bazel/issues/32824",
+  "score": 157,
+  "createdAt": 1798317014,
+  "aiSummary": {
+    "chinese_title": "Bazel启动 Skymetal：逐步从 Java 迁至 Rust，以解决大仓库内存与性能负担",
+    "discussion_overview": [
+      {
+        "category": "Rust 可降低构建系统的资源成本",
+        "summary": "评论者以 Buck2 为例，称其从 JVM 时代的 Buck1 转向 Rust 后，开发者实际感受到 RSS 降低、OOM 减少和构建加速。此前过慢而无法实行的构建分析也变得可行，尽管其中一部分收益来自 Buck2 的架构重设计，而非单纯换语言。对 Bazel 而言，最被期待的收益是摆脱 GC 后能采用更针对性的内存布局和分配策略。有人特别认为，若未来迁移到 Skyframe，这个负责增量依赖分析的核心组件，效果可能最显著，但其规模和复杂度也使其不适合作为首批目标。",
+        "supportid": [
+          "51063586",
+          "51069006"
+        ]
+      },
+      {
+        "category": "Bazel 内存问题真实，但 Rust 不会自动“确定性”省内存",
+        "summary": "大型 monorepo 中的 Bazel server 被指常需数 GB heap，即使采用 remote execution，本地常驻服务仍会占用笔记本或 cloud devbox 的宝贵内存。评论者承认 Bazel 的扩展性很强，却指出“能扩展”不等于本地内存消耗小；代码库未必达到 Google 内部 monorepo 的量级，也会遭遇此问题。另一方反驳 Rust 的内存消耗并非天然确定性，因此不能把语言替换直接等同于可预测的资源占用。争议的核心是：Rust 提供了更直接的控制空间，但实际收益仍取决于数据结构、架构和具体实现。",
+        "supportid": [
+          "51069006",
+          "51069039",
+          "51070038"
+        ]
+      },
+      {
+        "category": "Java 在 2000 年代是务实选择，而非荒谬失误",
+        "summary": "有人嘲讽 Bazel 和 Buck 都选择 Java，但回应指出 Bazel 起源于 2000 年代中期、Buck 起源于 2010 年代初，当时 Java 5 之后已有 generics 和较成熟的 JIT。彼时 C++11 尚未出现，C++ 的开发体验更糟，而 Go 与 Rust 尚不存在；在多线程安全、类型安全、开源和性能之间，Java 是可用选项中的合理折中。Python 被认为有不错的字符串、映射和图算法运行时基础，且 Starlark 的语法与 Python 相近，但纯 Python 实现 Bazel 的 depset 等高密度依赖集合可能在性能和内存上无法承受。Java 的问题更多是沉重运行时、启动延迟和内存代价，而非当年选型完全错误。",
+        "supportid": [
+          "51066436",
+          "51066514",
+          "51066641",
+          "51067082",
+          "51067266",
+          "51067889",
+          "51068201",
+          "51069469"
+        ]
+      },
+      {
+        "category": "JVM 演进迟缓推动彻底迁移，也有人认为优化尚可挽救",
+        "summary": "批评者将 Project Valhalla——Java 为 value objects 和 stack objects 改善数据布局的长期项目——一再延期，视为 Java 性能演进受兼容性包袱拖累的象征。他们认为，即使保留很薄的 Java 外壳，JVM 的启动延迟和约 150–300 MB metaspace 仍在，因此 Bazel 需要最终移除 JVM，而不是仅优化其上层代码。也有人以现代化 Scala/JVM 项目的经验称，OpenJ9、Azul、Graal 等 JVM 路线与 reflection、runtime agents 的兼容性组合过于复杂；对于测试充分的系统，重写可能比调优更快。反方则指出 Leyden 的 AOT cache 可在使用相同缓存的 JVM 实例间共享编译结果和 metaspace 成本，但这依赖额外启动参数与部署调整。",
+        "supportid": [
+          "51065616",
+          "51066199",
+          "51066332",
+          "51068237"
+        ]
+      },
+      {
+        "category": "社区欢迎 Bazel 继续投入与扩大使用",
+        "summary": "支持者认为越来越多团队的仓库与构建规模已达到需要 Bazel 的门槛，因此核心系统继续投资具有现实价值。还有开发者表示，自己甚至会为很小的一次性项目从一开始就采用 Bazel，因为更早碰到可复现构建、依赖管理和扩展性需求。与此同时，简短的 Java 转 Rust 迁移经验和长期 Java 使用者的表态，也反映出讨论整体倾向于认可这一方向。乐观立场并非宣称迁移没有风险，而是认为构建基础设施值得为长期性能和资源效率付出改造成本。",
+        "supportid": [
+          "51065100",
+          "51065692",
+          "51069122",
+          "51066998"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "JVM（Java Virtual Machine）",
+        "explanation": "运行 Java 等语言字节码的虚拟机；提供 JIT 和 GC，但通常带来启动、metaspace 和常驻内存开销。"
+      },
+      {
+        "term": "RSS（Resident Set Size）",
+        "explanation": "进程实际驻留在物理内存中的页面大小，常用于衡量程序的真实内存占用。"
+      },
+      {
+        "term": "Bazel server",
+        "explanation": "Bazel 在本机常驻运行的服务进程，用于复用分析与构建状态；即使使用 remote execution 也会消耗本地内存。"
+      },
+      {
+        "term": "monorepo",
+        "explanation": "将大量项目、组件和依赖放在同一版本库管理的开发模式，对增量构建和依赖分析提出很高要求。"
+      },
+      {
+        "term": "metaspace",
+        "explanation": "JVM 存放类元数据等信息的本机内存区域，过大的类加载与运行时环境会提高其占用。"
+      }
+    ],
+    "context": "Bazel 是 Google 开源的可复现、可扩展构建系统，尤其面向大型 monorepo（单一大型代码库）的依赖分析与增量构建；其核心长期以 Java/JVM 实现。Project Skymetal 宣布将这套系统逐步移植到 Rust，讨论焦点因而集中在 JVM 的启动、GC 和常驻内存成本，及 Rust 对资源控制的潜在改善。评论中常提到 Buck2，即 Meta 将 JVM 上的 Buck1 重构为 Rust 构建系统后的继任者，它被作为迁移可能带来性能和内存收益的实践参照。Skyframe 是 Bazel 用于维护依赖图和增量求值的关键引擎，Starlark 则是 Bazel 使用的、语法近似 Python 的配置与规则语言。",
+    "emoji": "🦀",
+    "sarcastic_question": "Valhalla再等十年，Bazel还要替JVM买单吗？"
+  },
+  "articleSummary": "## 一句话总结\nGoogle 启动 Project Skymetal，旨在通过独特的 Off-Heap 内存共享架构，将 Bazel 从 Java 逐步增量迁移至 Rust，以彻底解决 JVM 在大规模构建场景下的内存与 GC 瓶颈。\n\n## 正文\n\n### 二十年老店遭遇 JVM 性能天花板\nJava 和 JVM 陪伴 Bazel 走过了二十年，虽然近期 JVM 的改进仍有红利，但在 Google 这种大规模 Monorepo 场景下，瓶颈已经非常明显。问题的核心在于 JVM 的内存模型：对象头开销大、指针密集的对象图、每次构建产生数百 GB 的瞬时分配，再加上 GC 带来的 CPU 消耗和停顿，以及 JVM 启动和 JIT 预热的延迟。这些因素叠加，让构建过程变得沉重且不可预测。说白了，JVM 的内存模型已经撑不起大规模构建的性能需求了。\n\n### 目标很明确：彻底移除 JVM\n这次迁移的目标非常激进：最终状态是完全移除 JVM。有人可能会想留个薄薄的 Java 外壳，但这行不通。因为只要 JVM 还在，150-300 MB 的 Metaspace 开销、启动延迟以及跨语言堆桥接的复杂度就还在。根据早期原型验证，团队的目标是在大部分 Action 命中远程缓存的情况下，实现峰值 RSS 降低 50% 以上，CPU 和 Wall-time 减少 25% 以上。而且，这不是推倒重来的重写，而是行为保持一致的移植，不打算改动 Build API 或 Starlark 语义。\n\n### 为什么偏偏选中了 Rust？\n在选型时，团队考虑过 Go、Zig 和 C++。Go 在大堆和 Proto 密集路径下依然有 GC 开销；Zig 对于这种量级和生命周期的代码库还不够稳定；C++ 虽然传统，但 Skyframe 需要并发评估海量 DAG，数据竞争和迭代器失效等内存安全问题极难控制。相比之下，Rust 提供了确定性的内存回收机制，以及编译时的线程和内存安全保证。这不仅让开发者放心，还能参考 buck2 和 starlark-rust 等成熟的前人经验。\n\n### 拒绝“大爆炸”式重写，选择增量迁移\n为什么不直接写个新二进制？因为 Bazel 已经积累了二十年的“Hyrum's Law”效应——各种构建规则、Starlark 的怪异行为和工具集成构成了巨大的遗留包袱。大爆炸式重写风险太高，而增量移植可以让 Java 实现作为持续的“基准预言机”来验证 Rust 实现的正确性。此外，通过分层 Feature Flag 控制，每移植一部分就能立即上线获益，不需要等 100% 完成才发布，改动也足够小，方便 Review 和回滚。\n\n### 迁移顺序：先搞定地基和热点\n迁移的顺序很有讲究，核心逻辑是：每一步都要在内存、CPU 或可维护性上“回本”，同时尽量把内聚的模块一起搬，避免在热路径上频繁跨 FFI 边界。团队计划先迁移 PathFragment、Label、Artifact、NestedSet 等基础类型，配合共享的 Off-Heap 内存布局和 VFS/系统调用缓存，随后才是 Starlark 求值引擎。至于核心的 Skyframe 引擎何时迁移，目前还在讨论中。\n\n### 核心架构：跨语言的 Off-Heap 单拷贝设计\n这是整个方案最精妙的部分。由于 Java 和 Rust 需要在同一进程内长期共存，如果通过 JNI/FFI 序列化或拷贝数据，性能收益会瞬间归零。因此，团队设计了一种单拷贝的 Off-Heap 布局。迁移后的类型直接存活在 Rust 管理的 Off-Heap 内存中，使用 `#[repr(C)]` 布局，保证字段偏移量固定。以 PathFragment 为例，Rust 分配一块连续内存，Hash 在偏移量 0，长度在偏移量 4，路径字节紧随其后。Rust 直接操作这块内存，而 Java 端只持有一个包含原生地址（long ptr）的薄包装器，直接读取对应字节偏移量，无需 FFI 调用，也无需数据拷贝。"
+}

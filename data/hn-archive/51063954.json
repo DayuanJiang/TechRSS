@@ -1,0 +1,104 @@
+{
+  "id": 51063954,
+  "by": "acossta",
+  "title": "Proxmox VE flaw lets container console users run commands as root on the host",
+  "url": "https://www.stepsecurity.io/blog/proxmox-cve-2026-157312-spiceterm-console-root",
+  "score": 129,
+  "createdAt": 1798308016,
+  "aiSummary": {
+    "chinese_title": "Proxmox 控制台权限漏洞可夺宿主 root，LXC 与 VM 隔离之争再起",
+    "discussion_overview": [
+      {
+        "category": "漏洞范围：宿主控制台代理的权限提升，而非 LXC escape",
+        "summary": "评论指出，具备 Proxmox 宿主机登录资格且拥有容器 VNC 或 SPICE 控制台读取权限的用户，可通过控制台路径在宿主机取得 root 权限。问题核心是宿主机上以 root 运行的 spiceterm 及其输入处理，而不是容器内进程突破 Linux namespace 的传统 container escape。因而它也可能影响采用类似控制台集成方式的 QEMU 配置；将其简单归咎于 LXC 会误判攻击面。部分人认为多数部署不会把这种控制台权限交给低信任用户，实际影响有限，但对多租户或权限细分环境仍是严重缺陷。",
+        "supportid": [
+          "51065248",
+          "51064984",
+          "51066432",
+          "51067556",
+          "51066747"
+        ]
+      },
+      {
+        "category": "容器不应替代强安全边界，VM 仍是分层隔离主力",
+        "summary": "多位评论者主张，直接在虚拟化宿主机运行容器时，应把容器控制权近似视作高权限风险；面对不可信代码、公开服务或恶意样本，较稳妥的做法是先用 VM 隔离，再在 VM 内运行容器。VM escape 会获得 CVE 编号，说明 VM 也非绝对安全，但它仍是云服务商隔离客户工作负载的关键安全边界。资源成本是反方的重要顾虑：2GB RAM 可运行约 1–2 个 Incus VM，却能运行 10–30 个 Podman 容器；折中方案是按信任级别、数据权限和网络权限划分数个 VM，每个 VM 内再承载同类容器。",
+        "supportid": [
+          "51064777",
+          "51065539",
+          "51067910",
+          "51067025",
+          "51067685",
+          "51067198",
+          "51066518"
+        ]
+      },
+      {
+        "category": "microVM 运行时被看好，但工具成熟度和运维体验不足",
+        "summary": "讨论者希望容器能获得 VM 级隔离而保留轻量部署体验，因此提到 Firecracker、Kata Containers、gVisor 和 krun 等 microVM 或沙箱运行时。Kata Containers 在自管 Kubernetes 上被评价为部署并不困难，Firecracker 也被视为可能兼具轻量与 VM 隔离的方案。krun 可作为 Podman 容器运行时的近似替换，但缺少 podman exec、无法向容器 PID 1 发信号、KVM 组权限要求特殊，并曾与 passt 网络发生兼容问题；加上 Debian stable 中修复滞后，尚不被认为足够成熟。也有人希望 Proxmox 原生支持以 Compose 项目为单位的 microVM，而非偏离默认安装去拼装第三方方案。",
+        "supportid": [
+          "51065441",
+          "51065563",
+          "51067546",
+          "51066499",
+          "51066703",
+          "51067938",
+          "51068048"
+        ]
+      },
+      {
+        "category": "LXC、OCI 与系统容器的适用边界",
+        "summary": "批评者认为 LXC 放弃了 OCI runtime 的庞大生态，也较难直接利用 Firecracker、gVisor 等隔离选项；若追求完整系统容器，甚至有人偏好功能更丰富的 systemd-nspawn。支持者则区分用途：OCI/Docker 更适合单应用交付，LXC 更适合在一个容器中运行多服务、按“系统”管理的完整环境。Kafka 或 OpenSearch 节点等可信工作负载可利用 LXC 低开销、CPU 与本地存储的直接配置及 page cache 复用，避免 Kubernetes 带来额外复杂度。共识倾向于：LXC 可用于 homelab、实验或不依赖安全分区的内部集群，但从零开始的新生产部署选择它的理由正在减少。",
+        "supportid": [
+          "51065642",
+          "51068214",
+          "51067682",
+          "51066279",
+          "51066495",
+          "51067602",
+          "51068094"
+        ]
+      },
+      {
+        "category": "Proxmox 的价值与 Incus、纯 Debian 的替代路线",
+        "summary": "一方认为 Proxmox 引入拥有广泛 root 权限的管理层，对习惯 Debian、Docker Compose、CLI 和自建备份的用户只是额外便利；也有人推荐 Incus，认为它更紧凑、可在偏好的发行版上安装。反驳意见强调 Proxmox 的 Web UI、镜像与存储池管理、自动复制、snapshot、HA 和标准化流程，降低了团队管理 VM/hypervisor 的技能门槛，避免所有运维知识集中于少数脚本作者。Incus 是否能等价替换仍有争议，评论特别质疑其备份与恢复能力；其 VM 同样依赖 KVM，IncusOS 才提供类似专用宿主系统的形态。",
+        "supportid": [
+          "51067719",
+          "51067794",
+          "51067814",
+          "51067788",
+          "51068100",
+          "51064987",
+          "51065016",
+          "51067352",
+          "51065400"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "LXC",
+        "explanation": "Linux Containers，基于 Linux kernel namespace 和 cgroups 的系统容器技术，可在单个容器中运行接近完整的用户态系统，但通常不被视为与 VM 等强度的隔离边界。"
+      },
+      {
+        "term": "OCI runtime",
+        "explanation": "Open Container Initiative runtime，运行 OCI 镜像的标准化容器运行时与工具生态；Docker、Podman 等工具围绕该规范工作。"
+      },
+      {
+        "term": "microVM",
+        "explanation": "面向快速启动和低资源占用的精简虚拟机，在硬件虚拟化隔离与容器式轻量体验之间折中；Firecracker 和 Kata Containers 属于相关方案。"
+      },
+      {
+        "term": "KVM",
+        "explanation": "Kernel-based Virtual Machine，Linux 内核的硬件虚拟化模块，供 Proxmox、Incus 等在 Linux 主机上运行 VM。"
+      },
+      {
+        "term": "gVisor",
+        "explanation": "Google 开源的容器沙箱运行时，通过用户态内核拦截部分系统调用，以降低容器直接接触宿主 Linux kernel 的风险。"
+      }
+    ],
+    "context": "Proxmox VE（基于 Debian 的开源虚拟化管理平台）同时管理 KVM 虚拟机和 LXC 系统容器，并通过 Web UI 提供 VNC、SPICE 等远程控制台。本次披露的缺陷据称位于宿主机控制台辅助程序 spiceterm：拥有特定容器控制台读取权限的已登录用户可借此执行宿主 root 命令，因此它不同于从容器内突破隔离的 LXC escape。争论之所以延伸到容器安全，是因为 LXC 与 OCI 容器都共享宿主 Linux kernel，而 KVM VM 通过硬件虚拟化提供更强但非绝对的隔离。讨论还关联到 Kata Containers、Firecracker、krun 等 microVM 方案：它们试图让 OCI 工作负载取得更接近 VM 的安全边界，同时避免传统 VM 的资源开销。",
+    "emoji": "⚠️",
+    "sarcastic_question": "只读控制台都能 root，隔离到底隔了谁？"
+  },
+  "articleSummary": "## 一句话总结\nProxmox VE 的 SPICE 终端模拟器 `spiceterm` 存在一个沉睡 13 年的整数溢出漏洞，允许拥有容器控制台权限的攻击者在宿主机以 root 权限执行代码。\n\n## 正文\n\n### 一个屏幕尺寸引发的宿主机沦陷\n故事发生在 2026 年 12 月，Proxmox 发布了针对 `spiceterm` 和 `vncterm` 的紧急补丁。其中最引人注目的是 CVE-2026-157312，CVSS 评分高达 9.9。这个漏洞的攻击路径非常刁钻但致命：攻击者只需要拥有一个容器的 `VM.Console` 权限（甚至不需要虚拟机权限），就能通过 SPICE 控制台发起攻击。因为 `spiceterm` 进程在宿主机上是以 root 身份运行的，一旦攻击成功，容器里的普通用户就能直接控制宿主机。\n\n### 溢出的根源在于“信任”\n漏洞的触发点在于 SPICE 客户端发送的 `VD_AGENT_MONITORS_CONFIG` 消息。`spiceterm` 在处理这个消息时，直接读取了客户端发来的屏幕宽和高，完全没有做校验。虽然屏幕绘制部分把尺寸限制在了 2560x1440，但终端初始化代码 `init_spiceterm()` 却拿到了原始的巨大数值。这就好比前台虽然拦住了客人，但后台却按照客人的要求准备了超规格的房间。\n\n### 整数溢出的经典“缩骨功”\n核心问题出在内存分配的计算逻辑上。终端需要根据像素计算字符单元格，并分配包含 20 屏滚动历史的缓冲区。代码使用 32 位整数存储宽度和高度，当攻击者发送一个巨大的尺寸（例如 563714472x1024 像素）时，计算出的单元格数量（90 亿）超过了 32 位整数的上限。结果就是整数溢出，`calloc()` 只分配了区区 2304 个单元格的内存，但程序却以为自己有 7000 多万列的宽度。随后的边界检查全数通过，攻击者在容器 Shell 里输出的任何文字，都会被写入这块严重越界的内存区域。\n\n### 十年前删掉的那行断言\n有意思的是，这个漏洞其实是个“老古董”。研究人员回溯代码历史发现，2013 年 9 月的一次提交删掉了原本存在的尺寸断言检查。当时的提交信息轻描淡写地写着“移除不必要的断言”，把硬性检查改成了仅在屏幕代码里做软限制。这一改，就把终端代码暴露在了未校验的输入之下。从 2013 年到 2026 年，这个漏洞在眼皮子底下潜伏了整整 13 年。\n\n### 修复方案：统一口径\n修复补丁的逻辑非常直接：在数据进入任何处理流程之前，强制使用 `CLAMP` 函数将宽高限制在 8x16 到 2560x1440 的范围内。这确保了屏幕代码和终端代码拿到的是同一个“安全版本”的尺寸，彻底堵死了整数溢出的可能。同时，补丁还顺手修复了客户端发送 0 尺寸（表示禁用显示器）导致控制台崩溃的问题。\n\n### 谁是潜在的受害者？\n风险最大的是托管服务商和共享集群。如果你的客户拥有容器的 `PVEVMUser` 角色，并且能访问 SPICE 端口（3128），那他就能利用这个漏洞提权到宿主机 root。值得注意的是，Proxmox VE 8 在 2026 年 8 月已经停止支持，官方仓库里并没有针对它的修复版本，这意味着大量遗留系统可能仍处于危险之中。此外，这次更新还修复了另一个更危险的漏洞 CVE-2026-157866，它甚至不需要容器内登录即可触发。\n\n### 立即行动建议\n对于开发者和管理员来说，当务之急是检查版本。你需要确保 `spiceterm` 升级到 3.4.3，`vncterm` 升级到 1.9.3。好消息是，这两个包的更新不需要重启宿主机或停止虚拟机。考虑到同期还修复了 QEMU 逃逸和 PAM 认证绕过等一系列高危漏洞，建议直接执行 `apt full-upgrade` 进行全面升级，不要给攻击者留下任何可乘之机。"
+}
