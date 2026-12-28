@@ -1,0 +1,82 @@
+{
+  "id": 51036693,
+  "by": "gigatexal",
+  "title": "Tailremote, a WebRTC desktop streaming that fits on a floppy",
+  "url": "https://github.com/LewisOrton/tailremote",
+  "score": 130,
+  "createdAt": 1798381813,
+  "aiSummary": {
+    "chinese_title": "Tailremote：砍掉完整 WebRTC 功能、软盘大小的远程桌面引发安全与性能质疑",
+    "discussion_overview": [
+      {
+        "category": "极简 WebRTC 设计的取舍",
+        "summary": "作者说明，TailRTC 之所以极小，是因为它只服务远程桌面发送场景，主动省略了 TURN、软件编解码、视频接收等浏览器 WebRTC 实现必须覆盖的能力。其在 Tailscale 网络内以 HEVC 测得 1440p、120fps、9–10ms，但该路径使用 TailHTTP 和 TailRTC，而非 libwebrtc。支持者认为，为明确且受控的需求做零妥协的专用栈很有价值，不该因缺少任意通用功能而全盘否定。质疑者则指出，Chrome 的 libwebrtc 积累了 NetEQ 等大量兼容性边角案例，轻量替代品不等于适合浏览器直接替换。",
+        "supportid": [
+          "51076642",
+          "51076841",
+          "51075735",
+          "51076114",
+          "51076783"
+        ]
+      },
+      {
+        "category": "让 Agent 安装软件的权限风险",
+        "summary": "页面把“让 agent 阅读 SKILL 文档并安装”放在显眼位置，引发对向 LLM 交出系统级权限的担忧。有人将其比作 curl | sh，认为若不信任供应商就不应运行其二进制文件，且远程桌面程序本身已有极高权限；但反方强调安装往往比日常运行需要更广的系统权限，LLM 执行网页指令又扩大了攻击面。评论还指出服务器可针对 curl 请求返回不同脚本，因此难以确知实际执行内容；更可审计的层级应是可按 hash 固定版本的二进制、再到安装脚本和供机器人读取的说明文件。",
+        "supportid": [
+          "51074274",
+          "51074313",
+          "51076007",
+          "51077661",
+          "51076137",
+          "51077432",
+          "51078461"
+        ]
+      },
+      {
+        "category": "性能宣称与实际远程使用",
+        "summary": "1440p 120fps、9–10ms 的演示令人关注，但有远程桌面开发者认为，120fps 可能只是采集速率，跨网络时未必能在可用画质下稳定维持。即使在距离 Xbox 不到 150km、连接条件良好的情况下，Xbox Remote Play 仍会表现出令人意外的画质和延迟问题。有人因此设想把 Remote Play 放在 Xbox 附近的无头浏览器中，再通过 Tailremote 传输，但控制器透传是否可行仍是难点。另有使用者确认项目支持音频，只是功能入口不够容易发现。",
+        "supportid": [
+          "51075001",
+          "51078775",
+          "51076573",
+          "51076642"
+        ]
+      },
+      {
+        "category": "Tailscale 环境下的必要性、信任与 AI 代码透明度",
+        "summary": "部分评论认为，若设备已经加入 Tailnet，连通性这个最麻烦的问题已由 Tailscale 解决，直接使用操作系统自带的远程访问方案可能更简单；也有人追问 Linux 到底有什么相应的内建方案。对项目安全的顾虑不仅来自新软件的权限，还来自代码来源：有人从提交速度和文件规模推断大量使用了 AI，却认为仓库没有清晰披露，从而损害对维护和审查的信任。反驳意见认为开源代码无论是否 AI 生成都应自行审查，披露“使用 AI”本身也几乎不提供可验证信息；更重要的是后续维护能力，而非首个版本或生成方式。",
+        "supportid": [
+          "51074181",
+          "51077285",
+          "51076183",
+          "51076770",
+          "51079541",
+          "51076518",
+          "51079664"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "TURN",
+        "explanation": "WebRTC 的中继服务器机制；当端点因 NAT 或防火墙无法直连时，可经服务器转发媒体流量，但会增加部署、成本和延迟。"
+      },
+      {
+        "term": "libwebrtc",
+        "explanation": "Google 主导维护的 WebRTC 原生实现库，Chrome 等浏览器及许多应用依赖它，包含网络、编解码、拥塞控制与大量兼容性处理。"
+      },
+      {
+        "term": "Tailnet / Tailscale",
+        "explanation": "Tailscale 基于 WireGuard 构建的私有组网体系；Tailnet 是其中一组互联设备构成的虚拟网络，可减少公网 NAT 穿透配置。"
+      },
+      {
+        "term": "curl | sh",
+        "explanation": "将 curl 下载的远程内容直接交给 shell 执行的安装方式，方便但难以预先审计服务器实际返回和执行的脚本。"
+      }
+    ],
+    "context": "Tailremote 是一个远程桌面项目，宣传其 WebRTC 传输组件小到可装入软盘，并提供让 AI agent 按 SKILL 文档自动安装的方式。作者将其定位为面向 Tailscale（基于 WireGuard 的私有组网服务）环境的专用方案，而不是完整浏览器 WebRTC：它省去 TURN（NAT 穿透失败时的媒体中继）、软件编解码和接收端等通用能力。讨论所涉核心矛盾是，专用场景下的极小体积和低延迟，能否抵消网络兼容性、性能可复现性及高权限安装的风险。评论也置于 AI 辅助编程普及的背景下，争论开源项目是否应披露 AI 代码来源，以及首发版本是否值得被赋予足够信任。",
+    "emoji": "🤨",
+    "sarcastic_question": "连安装都交给 LLM，远控权限还算风险吗？"
+  },
+  "articleSummary": "## 一句话总结\nTailRemote 是一个只有 0.5 MB 的原生远程桌面工具，通过自研 WebRTC 引擎和原生 API 调用，在浏览器端实现了 120fps 的硬件 HEVC 流式传输。\n\n## 正文\n\n### 现有远程桌面软件的“臃肿”困局\n现代浏览器早已支持硬件解码 HEVC，你的设备间大概率也早就建立了加密的 WireGuard 隧道。但尴尬的是，现有的远程桌面软件依然固执地要求你下载 100 MB 的 Electron 客户端、注册云账号、甚至依赖第三方中继。这就像是明明有高速公路和跑车，大家却还在骑马。TailRemote 想解决的就是这个矛盾：既然基础设施已经就绪，为什么不能有一个轻量级的“原生主机”端？\n\n### 极致轻量：把体积压进一张软盘\n结果确实惊人，TailRemote 的安装包体积被死死按在了 0.5 MB 以内——macOS 版本 0.51 MB，Windows 安装包 0.53 MB，Linux 包甚至只有 0.33 MB。这甚至能塞进一张 1.44 MB 的软盘里。安装过程也极其简单：在目标机器上安装 Host，配置好 Tailscale 的 HTTPS 证书（或者切换到 LAN/VPN 模式），然后在任意设备的浏览器里打开链接或扫码，屏幕画面就出来了。不需要安装 Viewer 应用，也不需要云账号。\n\n### 为什么不用 Google 的 libwebrtc？\n核心秘密在于它没有使用 Google 那个臃肿的 `libwebrtc` 库。作者自己写了一个纯 C 语言的 WebRTC 引擎 `TailRTC`。这不仅仅是体积上的胜利，更是性能的碾压。在 Apple M3 Pro 的实测中，对比 Google `libwebrtc` M158，`TailRTC` 在 1440p120 HEVC 场景下的 p99 延迟降低了 87%（11.7ms vs 87.3ms）。更夸张的是在弱网环境下（3% 丢包 + 80ms RTT），`TailRTC` 跑出了 39.6 fps，而 Google 的库只有 4.8 fps——差距高达 8 倍。\n\n### 拒绝框架，直接对话操作系统\n为了把体积做到极致，TailRemote 在 Host 端完全没有使用任何重型框架。它直接调用操作系统的原生 API：macOS 上是纯 AppKit 和 `Network.framework`，Windows 上是纯 Win32/Direct2D，Linux 上则是 Wayland 和 PipeWire。甚至连 HTTP 服务库，作者都自己造了一个轮子 `TailHTTP`。实测数据显示，这个自研 HTTP 库在 macOS 上的吞吐量比 `FlyingFox` 高出 63%，在 Windows 上的并发 API 处理能力比 `cpp-httplib` 高出 6 倍多。\n\n### 功能层面的“硬核”考量\n虽然体积小，但功能一点没缩水。它支持 120fps 的硬件 HEVC 编码（VideoToolbox, NVENC, AMF 等），支持虚拟显示器（Windows 一键安装驱动，Linux 原生支持），甚至支持远程解锁锁屏界面和处理 UAC 弹窗。这意味着你不需要为了远程输入密码而尴尬地盲操作。跨平台体验也做得很好，支持混合 DPI 多显示器坐标映射、CJK 输入法，以及手机端特有的触控手势优化。\n\n### 对比竞品：降维打击\n拿它和 TeamViewer、RustDesk、Parsec 一比，优势就很明显了。TeamViewer 只有 60fps 且需要付费；RustDesk 虽然开源但体量大且不支持浏览器查看；Parsec 需要账号且对 Linux 支持有限。TailRemote 是唯一一个集“0.5 MB 原生 Host + 任意浏览器查看 + 无账号/付费墙 + 120fps HEVC + 跨平台虚拟显示器”于一身的方案。虽然它目前不支持 Ad-hoc 模式（必须依赖 VPN 或局域网），但对于已经在使用 Tailscale 或 WireGuard 的开发者来说，这根本不是问题。\n\n### 开发者的贴心设计：AI Agent 友好\n最后，这个工具对开发者和 AI Agent 特别友好。它提供了干净的 CLI 工具，输出纯文本结果，甚至包含一个 `SKILL.md` 文件。你可以直接告诉你的 Agent：“读一下这个 SKILL.md 并在这台机器上安装 TailRemote”，剩下的就交给自动化脚本吧。作者明确表示这是一个“有主见”的开源项目，采用 AGPL-3.0 协议，但不接受外部代码贡献，只接受高质量的 Issue 反馈。"
+}
