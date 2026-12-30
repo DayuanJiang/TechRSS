@@ -1,0 +1,118 @@
+{
+  "id": 51109070,
+  "by": "MrFinch",
+  "title": "A 26-year-old glibc bug that gives you root without a password",
+  "url": "https://wakefield.co/research/glibc-local-privilege-escalation",
+  "score": 934,
+  "createdAt": 1798576213,
+  "aiSummary": {
+    "chinese_title": "26年 glibc 漏洞：OUTPUT_CHARSET 经 UTF-7 与 %n 让 su 密码前提权",
+    "discussion_overview": [
+      {
+        "category": "漏洞链、影响范围与修复优先级",
+        "summary": "漏洞源于 glibc 没有在 AT_SECURE 场景过滤 OUTPUT_CHARSET，使 setuid 的 su 可在显示无效选项错误前接受攻击者指定的字符集转换设置。评论梳理的链条包括 UTF-7 将 NUL 编码为可改变长度语义的字节序列、gettext 丢失已知长度后重新按 NUL 搜索，以及 getopt 将翻译后的文本放入 fprintf 的 format string 位置。最终 %n 提供内存写入原语，因此可在密码提示前实现本地提权。漏洞被标记为 CVE-2026-136270，受影响范围是 glibc 2.2 至 2.44，但 Debian、RHEL、Ubuntu 等发行版已有回移修复，实际风险取决于本机补丁状态和攻击者能否控制环境变量。",
+        "supportid": [
+          "51109794",
+          "51112473",
+          "51110150",
+          "51114310",
+          "51110964"
+        ]
+      },
+      {
+        "category": "C 字符串、旧编码与 locale 构成复合攻击面",
+        "summary": "许多人认为问题并非单一的 strcpy 或 NUL-terminated string，而是多个“看似文本”的层层解释规则叠加：环境变量黑名单、charset substitution、NUL 分隔列表、UTF-7、gettext 和 printf format language 共同放大了复杂性。评论普遍主张废弃 UTF-7，并尽可能将 libc 的内部字符编码收敛到 C/POSIX 与 UTF-8；UTF-7 即使在原本目标场景 email 中也几乎已被 quoted-printable、Base64 或 8-bit SMTP 取代。另一派提醒 UTF-16 仍被 Windows、JavaScript、USB descriptors 等遗留生态使用，彻底移除所有非 UTF-8 支持并不现实。对于 %n，批评集中于它是 printf 中少见的写内存格式符，令可控 format string 从信息泄露直接升级为写入利用。",
+        "supportid": [
+          "51109974",
+          "51110269",
+          "51113595",
+          "51109723",
+          "51109847",
+          "51111929"
+        ]
+      },
+      {
+        "category": "反思 Unix 的 stringly-typed 接口，倡导结构化数据",
+        "summary": "评论把问题延伸到 Unix 以文本流、命令行参数和 environment variables 连接程序的传统：数据的类型、边界和转义状态被压缩进字符串后，只能靠各处临时解析与约定维持。建议是在内部尽早把输入解析为 struct，并让程序间 IPC 传递有 schema 的对象或二进制/结构化文本，而不是用逗号、PCRE 或脆弱的 shell 文本处理模拟协议。PowerShell 因管道传递对象而被反复作为正面范例，Nushell 也被提及为更贴近 Unix 的类似尝试。反对者则指出 JSON、XML 和二进制 serialization 各自存在重复键、整数表示、复杂 parser、字节序和 framing 等陷阱，结构化格式并不会自动消灭解析错误。",
+        "supportid": [
+          "51109638",
+          "51109660",
+          "51112350",
+          "51112398",
+          "51112750",
+          "51114136"
+        ]
+      },
+      {
+        "category": "C/Unicode 的替代方案与边界",
+        "summary": "一部分评论认为 C 应提供携带长度和编码信息的 string type 或 slice，或干脆转向 Rust、Go、Zig 等标准库与内存安全模型更强的语言；仅靠项目内部封装无法修复外部 libc、syscall 与遗留库边界。围绕 UTF-8、UTF-32 和 mutable string 的讨论显示，UTF-32 虽能让单个 code point 的等长覆盖更直接，却不能解决 combining marks、zero-width joiner 和 grapheme cluster 的语义问题。另一方认为 UTF-8 自同步且适合不可变字符串、追加和按字节匹配，关键是把边界检查封装进库而不是让调用者操作裸字节。较一致的结论是：文本编辑应使用 StringBuilder、rope、gap buffer 或 piece table 等专用结构，而不是把可变 C string 当作通用内部数据模型。",
+        "supportid": [
+          "51110172",
+          "51111020",
+          "51111607",
+          "51113317",
+          "51114012",
+          "51114339"
+        ]
+      },
+      {
+        "category": "AI 会重写基础设施，还是只会更快暴露漏洞",
+        "summary": "乐观观点认为 AI agents 降低了审计、重写和 formal methods 的成本，未来可把程序意图表达成 specification，再搜索并证明等价的更安全或更高效 lowering，甚至自动利用 GPU、SmartNIC、FPGA 等加速器。怀疑者指出 Linux、glibc、Chromium 等系统积累了数十年的硬件兼容性、边缘行为和技术债；即使重写便宜，fork 现有系统和渐进修复通常仍比 clean-room replacement 可行。批评还强调 formal verification 只能证明已精确定义的性质，真正困难的是把人类意图、业务例外和未规定行为写成无歧义 specification。AI 同时让模糊代码更容易被挖掘，因而更现实的短期结果可能是更多 CVE、补丁和 fuzzing，而非两年内出现完全兼容且全面优越的新 Linux。",
+        "supportid": [
+          "51110447",
+          "51111888",
+          "51111097",
+          "51112033",
+          "51111077",
+          "51113031"
+        ]
+      },
+      {
+        "category": "披露文章质量、PoC 与本地提权防护",
+        "summary": "不少读者认为原始 writeup 行文跳跃、版式干扰严重，像未经人工编辑的 AI slop；相较之下，glibc advisory 用攻击前提、受影响版本和修复 commit 直述问题更易理解。关于是否公开 exploit.py 存在分歧：有人希望复现验证，有人认为无需提供完整 PoC，因为攻击者可借助 AI 重建利用链，公开反而增加风险。风险评估上，一派认为拥有本地 shell 往往已意味着攻击面极大，另一派反驳 local privilege escalation 依旧是重要安全边界，尤其影响 pubnix、多用户主机及隔离不充分的工作负载。实际运营建议集中于及时更新 glibc、以 per-user VM 或容器缩小爆炸半径，而非让每个管理员自行维护定制 kernel。",
+        "supportid": [
+          "51109631",
+          "51110688",
+          "51109794",
+          "51110982",
+          "51113704",
+          "51110528"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "AT_SECURE",
+        "explanation": "Linux 动态加载器针对 setuid/setgid 等特权程序启用的安全模式；此时应清理可能影响加载与运行行为的环境变量。"
+      },
+      {
+        "term": "setuid / suid",
+        "explanation": "Unix 的特殊文件权限：程序运行时取得文件所有者（常为 root）权限；若输入或环境可控，常成为本地提权入口。"
+      },
+      {
+        "term": "OUTPUT_CHARSET",
+        "explanation": "影响 gettext 等输出字符集转换的环境变量；该漏洞中它未被 glibc 的特权环境变量过滤逻辑清除。"
+      },
+      {
+        "term": "UTF-7",
+        "explanation": "一种历史 Unicode 编码，可用 ASCII 序列表示非 ASCII 内容；其特殊编码与旧转换逻辑常被批评为安全风险。"
+      },
+      {
+        "term": "%n",
+        "explanation": "printf format string 的格式说明符，会将目前已输出的字节数写入参数指针所指地址，因此可成为内存写入原语。"
+      },
+      {
+        "term": "stringly-typed",
+        "explanation": "把本应有明确类型、长度、校验状态和结构的数据都塞进字符串传递，再靠运行时解析区分含义的设计方式。"
+      },
+      {
+        "term": "grapheme cluster",
+        "explanation": "用户感知的一个可见字符单元，可能由多个 Unicode code points 组成，因此不等于单个 UTF-8 字节或 UTF-32 code point。"
+      }
+    ],
+    "context": "glibc（GNU C Library，Linux 用户空间最常用的 C 标准库）被披露存在 CVE-2026-136270：自约 2000 年引入的逻辑允许 OUTPUT_CHARSET 环境变量进入 AT_SECURE（特权程序的动态加载器安全模式）流程。Wakefield（报告该漏洞的安全研究团队）展示了 setuid 的 su（切换用户身份工具）在处理无效参数错误消息时，可通过 UTF-7（历史 Unicode 编码）、gettext（国际化翻译库）和 printf 的 %n 格式符形成密码提示前的本地 root 提权链。攻击者需要能在目标机运行标准 setuid 程序并影响其环境，因此它不是直接的远程入侵漏洞，但对多用户主机和本地落点后的横向提权很重要。讨论也将此事放入更广泛的背景：C 的 NUL-terminated string、Unix 文本管道、locale（本地化与字符编码配置）兼容包袱，以及 AI 辅助审计正在更快挖出老旧基础设施中的组合缺陷。",
+    "emoji": "😬",
+    "sarcastic_question": "UTF-7和%n留着，是等第27年再补吗？"
+  },
+  "articleSummary": "## 一句话总结\n一个潜伏了 26 年的 glibc 遗留环境变量 `OUTPUT_CHARSET`，配合 UTF-7 编码特性和 2020 年的代码改动，导致 `su` 等 SUID 程序出现格式化字符串漏洞，直接泄露 root 权限。\n\n## 正文\n\n### 意外的回显：从编码错误到格式化字符串漏洞\n故事的起点是一次看似普通的测试。研究人员在 Debian 12 上设置了 `LANGUAGE=de` 和 `OUTPUT_CHARSET=UTF-7`，随后运行 `su` 并传入无效参数。按理说，程序应该只报错退出。但有意思的是，错误信息里竟然出现了 `OUTPUT_CHARSET` 变量中的部分内容。这不应该发生。\n\n深挖代码后发现，问题出在 glibc 的 `gettext` 模块。编码转换的异常导致攻击者控制的内容溜进了 `fprintf` 的第二个参数。说白了，这就是一个藏在 glibc 心脏地带的格式化字符串漏洞。利用这个漏洞，研究人员只花了几美分的计算成本就写出了 exploit，成功在 Debian、Ubuntu、RHEL 等主流发行版上拿到了 root shell。\n\n### 26 年前的伏笔：被遗忘的 `OUTPUT_CHARSET`\n这个漏洞的根源要追溯到 1999 年 8 月。当时 glibc 的维护者 Ulrich Drepper 提交了一个 commit，让 `gettext` 使用 glibc 内部的 `gconv` 进行字符转换。为了应对 locale 设置错误的情况，他引入了 `OUTPUT_CHARSET` 环境变量来强制覆盖输出编码。\n\n问题在于，这个变量直接调用了 `getenv()`，没有任何安全检查。即便在 SUID 程序里，它也会被读取。一年后，glibc 增加了一个\"不安全环境变量黑名单\"，在 SUID 程序启动前清理环境。但 `OUTPUT_CHARSET` 并没有被列入黑名单。直到最新的 glibc 2.44，这份名单有 34 项，却依然漏掉了它。\n\n### UTF-7 的\"助攻\"：消失的 Null Terminator\n光有变量没用，还得选对编码。研究人员选择了 UTF-7。这是一种为了兼容老旧邮件系统设计的编码，它会把非 ASCII 字符转成 Base64。关键的设计缺陷在于，glibc 的 UTF-7 转换器遇到字符串结束符 `\\0` 时，不会停止，而是把它也编码成 Base64。\n\n具体来说，16 个零比特（即 `\\0`）会被编码成 `+AA`。这导致原本应该终结字符串的 `\\0` 变成了三个可打印字符。`printf` 根本不认识这是结束符，它会继续向后读取内存。结果就是，程序把内存中紧随其后的垃圾数据——也就是 `OUTPUT_CHARSET` 的值——也打印了出来。这本身是一个越界读取，但更危险的是，这些数据成了 `fprintf` 的格式化字符串。\n\n### 2020 年的代码重构：把攻击数据送到了门口\n这就引出一个疑问：为什么 `OUTPUT_CHARSET` 的值会恰好跟在报错信息后面？如果代码逻辑没变，为什么 CentOS 7 和 Amazon Linux 2 这种较新的系统之前没爆出问题？答案藏在 2020 年的两个 commit 里。\n\n2020 年 7 月，为了修复一个 `iconv` 的老 bug，开发者重写了字符集名称解析器，把名字复制到了堆上。两个月后，为了让 `UTF-8//TRANSLIT` 这种带后缀的选项生效，`gettext` 开始调用这个新解析器处理 `OUTPUT_CHARSET`。这两次改动本意与内存越界无关，但巧合的是，解析器用完堆内存后，那段内存刚好被后续的翻译字符串复用。于是，攻击者控制的 marker 就这样被留在了内存里，等着被 `fprintf` 读取。\n\n### 补丁的逻辑：回归安全基线\n漏洞确认后，研究人员向 glibc 安全团队提交了报告和补丁。修复思路很直接：既然 SUID 程序不该信任用户环境，那就应该在最早的地方切断源头。补丁做了两件事。\n\n第一，把 `OUTPUT_CHARSET` 加入 `unsecvars.h` 黑名单，程序启动时直接剔除。第二，在 `gettext` 查找该变量时，把 `getenv` 换成 `__libc_secure_getenv`。这样即便程序运行中途有人尝试设置，在安全模式下也会返回 NULL。这套组合拳确保了无论是启动时还是运行中，SUID 程序都不再受此变量干扰。glibc 团队审核通过后，已于 2026 年 12 月 8 日随各发行版更新发布。"
+}
