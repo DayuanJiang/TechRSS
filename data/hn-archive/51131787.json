@@ -1,0 +1,84 @@
+{
+  "id": 51131787,
+  "by": "mfrw",
+  "title": "Performance Prompts",
+  "url": "https://www.brendangregg.com/blog//2026-12-29/performance-prompts.html",
+  "score": 165,
+  "createdAt": 1798722013,
+  "aiSummary": {
+    "chinese_title": "LLM 性能提示：剖析数据胜过“优化且别出错”",
+    "discussion_overview": [
+      {
+        "category": "以高质量剖析数据驱动优化",
+        "summary": "评论普遍认为，LLM 能否做好性能工作，关键不在泛泛要求“profile and optimize”，而在于是否获得可靠、细粒度的测量数据。除 CPU profile 外，应要求它检查 hardware counter，包括 cache misses、branch mispredictions、frontend/backend stalls、IPC 和 HITM，这些指标能解释热点为何变慢。对于 Rust/C++ 等语言，还可结合 Ghidra MCP 等逆向工具审计最终 codegen，避免源代码看似合理却引入大量微小低效。有人分享，即使自认为已很快的软件，用高保真 sampling 或 instrumented profiler 仍常能发现大量低垂果实。",
+        "supportid": [
+          "51133369",
+          "51134977",
+          "51132408"
+        ]
+      },
+      {
+        "category": "精确提示与“直接让 agent 做”之争",
+        "summary": "一方主张 surgical prompts：先明确指出不必要的内存分配或缓存问题，再要求 LLM 执行特定修改，可少花许多轮对话和 token，避免它研究低收益区域。即使使用 Opus 5.6、Neon 等前沿模型，先让其自主优化后，再追问“为什么不做 X、能否做 Y”，仍会带来显著改进。另一方认为这类复杂 prompt workflow 正被模型能力进步淘汰：直接要求 agent 运行 CPU profile 并提出优化建议已常能奏效，失败则过一段时间再试。争论的实质是，人工诊断知识究竟是必要的前置输入，还是 agent 终将能自行完成的步骤。",
+        "supportid": [
+          "51132453",
+          "51132735",
+          "51133430",
+          "51133873",
+          "51132709",
+          "51132238",
+          "51132414",
+          "51133997"
+        ]
+      },
+      {
+        "category": "性能优化适合 AI 闭环，但规模化需要治理",
+        "summary": "性能工程被视为适合 AI automation 的任务，因为它可形成“修改—benchmark/profile—验证”的相对封闭实验循环。一个 CPU/GPU Cypher 图查询引擎的实践显示，社区 agent 贡献接近每日 100 个 PR 后，难题转为在 issue 和 PR 中协商、识别过时或质量差的方案，以及处理被争抢的 CI 资源。随着特化分支和测试数量增加，formal verification 对保证不同抽象层的数据库与向量化 kernel 正确性开始变得更有吸引力。也有人预测，性能工作主要是模式匹配和可验证实验，未来会更普及，但 agent 仍可能困在 local maximum 并产出难维护代码。",
+        "supportid": [
+          "51133275",
+          "51134991"
+        ]
+      },
+      {
+        "category": "优化不能牺牲架构与可维护性",
+        "summary": "批评者担心，若提示只追求速度，agent 很容易以复杂度、可读性和可管理性为代价换取局部指标，后续维护成本会失控。更强烈的怀疑认为，真正的性能瓶颈常由架构、库选择或 render loop 决定；没有大量测试环境和方法论，LLM 很难安全完成此类变更。反驳意见则指出，实际的严肃流程并非输入一句“optimize and make no mistake”，而是 human-in-the-loop 地用测量结果发现并修复不必重构架构的问题。有人也提醒，要求 agent 考虑 complexity 必须明确写入约束，不能默认它会自行权衡。",
+        "supportid": [
+          "51133725",
+          "51135033",
+          "51135476",
+          "51133832",
+          "51133945"
+        ]
+      },
+      {
+        "category": "Profiling 的普及不足与行业讽刺",
+        "summary": "多位评论者认为，许多工程师甚至在 FAANG 也很少亲手使用 profiler，这使大量基础性能问题长期未被发现。另有人指出，Web 场景的大多数性能问题可能先由 SQL query tuning 解决，但 profiler 成本很低，仍值得定期运行。围绕 prompt engineering 的讨论也充满讽刺：有人把秘诀概括成“做 X，别犯错”，另有人反讽连 ChatGPT Web UI 本身都未体现这种速度优势。还有人怀疑文章中的拼写错误是否是刻意留下的“真人证明”。",
+        "supportid": [
+          "51133314",
+          "51135505",
+          "51133119",
+          "51135374",
+          "51134005"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Profiling（性能剖析）",
+        "explanation": "通过 sampling 或 instrumentation 收集 CPU 时间、调用栈、分配等运行时数据，以定位真正的性能热点，而非凭直觉修改代码。"
+      },
+      {
+        "term": "Cache miss（缓存未命中）",
+        "explanation": "CPU 访问所需数据未在较快的 cache 中，只能等待更慢的内存层级；它常是代码热点耗时高的根源。"
+      },
+      {
+        "term": "Agent（智能体）",
+        "explanation": "能调用工具、运行 profile/测试、修改代码并根据结果继续迭代的 LLM 驱动编程系统，而不只是一次性文本问答模型。"
+      }
+    ],
+    "context": "文章讨论如何用 LLM 驱动的 Agent（可调用工具并迭代修改代码的智能体）执行性能优化，而不是只让模型凭源码猜测瓶颈。Brendan Gregg（一位系统性能工程专家、《Systems Performance》作者，同时在 OpenAI 工作）所代表的方法强调先收集 profile，再以测量结果指导改动。讨论中的 GFQL CPU/GPU Cypher graph query engine 是一个执行图数据库 Cypher 查询的开源查询引擎，其高频 AI PR 暴露了 CI（持续集成自动化测试系统）争用、代码审查和正确性验证等规模化问题。核心分歧在于：模型能力是否已足以用简短请求自主完成剖析，还是仍必须由工程师提供硬件计数器、缓存行为、复杂度边界和架构约束。",
+    "emoji": "🔬",
+    "sarcastic_question": "一句“优化别出错”，就能替代性能工程？"
+  },
+  "articleSummary": "## 一句话总结\n性能工程已进入以 AI Prompt 为核心的第三纪元，工程师正从“分析者”转变为“指挥官”，利用自动化 Agent 实现 Performance Bug 的极速修复甚至系统自愈。\n\n### 性能工程的三个时代：从数学公式到 AI Prompt\n作者 Brendan Gregg 认为，我们正站在性能工程的第三个历史节点上。回顾过去，先是 1960 年代到 2000 年代的“数学时代”，接着是 2000 年到 2020 年的“工具时代”。而现在，我们正式进入了“AI Prompt、Skills 和 Agents”的时代。这不仅仅是工具的迭代，而是工作方式的彻底重构。作者在 USENIX SREconEU 2026 和 Linux Plumbers 2026 的演讲中，详细分享了这一新范式的实战经验。\n\n### 一个 Prompt 搞定 CPU Profiling\n核心思路其实很简单：把原本需要人工耗时分析的流程，封装成一个高度自动化的 Prompt。作者给出了一个生产环境实际使用的例子：让 AI 从 Continuous Profiler 抓取过去一小时的 CPU Profile，找出 10 个可优化点。但光给数据还不够，Prompt 里包含了精妙的约束逻辑：生成一个按预期加速比排序的表格，列出 Trade-offs，并且要求搜索内部系统，排除那些“已经被同事修复但尚未部署”的伪优化点。这避免了 AI 重复劳动，确保了建议的有效性。\n\n### 性能工程师变身“速通玩家”\n有意思的地方在于，这个流程彻底改变了工程师的时间分配。以前，作者需要花一周时间分析问题、找根因、写报告，最后转交给负责代码的开发者。现在，AI 生成带编号的优化列表后，工程师只需一句指令：“用常规方法修复 2、3 和 7”。AI Agent 就会自动完成 Canary 部署、Staging 测试、统计验证，最后提交 PR。资深工程师现在每周能处理几十个性能 Bug，工作模式从“苦力分析”变成了“Speedrunning（速通）”。\n\n### 软件即将具备“自愈”能力\n虽然工程师变快了，但代码提交量也在激增，性能回退的风险随之增加。为了应对这一挑战，作者的同事（Zed, Cyrus Forbes）开发了全自动化系统 Performance Factory。这个系统 7x24 小时运行，自动发现回退并提议修复。目前还需要人工审批，但下一个挑战就是“闭环”——让 AI 全自动修复代码。这听起来像科幻，但趋势已经很明显：软件正在向具备自我修复能力的方向进化。\n\n### AI 听起来很聪明，但谁来给 AI 打分？\n当然，把 AI 引入性能分析也有大坑。AI 分析器生成的报告往往听起来头头是道，但准确率和深度如何验证？作者强调了一个关键点：必须建立“Grading（打分）”机制。他通过数百个性能谜题来测试不同的 AI 分析器，看它们能解开多少个。这比预想的要难得多，但只有建立量化标准，我们才能判断哪个模型更强，以及模型升级后效果是变好还是变差。"
+}
