@@ -1,0 +1,89 @@
+{
+  "id": 51127216,
+  "by": "handfuloflight",
+  "title": "Computer, Please",
+  "url": "https://computerplease.dev/",
+  "score": 124,
+  "createdAt": 1798680614,
+  "aiSummary": {
+    "chinese_title": "Computer, Please：用 SSH 密钥认领的 Cloudflare/WASM 持久 Alpine 玩具机",
+    "discussion_overview": [
+      {
+        "category": "玩具项目的趣味与信任门槛",
+        "summary": "不少人认为页面已明确标注为 toy，不该按生产服务或银行级安全标准苛责；短暂体验一个可 SSH 登录的小型 Linux 环境本身就足够有趣。支持者将这种反应视为社区缺乏 whimsy，强调并没有人会把银行凭据交给它。另一派并非反对玩具，而是认为缺少运行者身份、实现细节和可审计源码，会让“好玩”变成难以判断的风险。也有人指出域名和品牌包装的成本很低，不能仅凭这些推断项目有长期承诺。",
+        "supportid": [
+          "51127554",
+          "51127874",
+          "51129248",
+          "51128126",
+          "51127984",
+          "51128111",
+          "51128475"
+        ]
+      },
+      {
+        "category": "SSH 密钥即账号：措辞误导与密码学争论",
+        "summary": "项目的实际模型是以 SSH public key 识别用户：首次见到某个 public key 就创建空机器，之后用同一把 key 回到同一持久磁盘。因而“分享 private key 就分享机器”应理解为用户主动把完整私钥交给朋友，而不是服务端索取或保存私钥；这相当于把密钥同时当作随机账号 ID 和密码。批评者认为这种文案极易让人误解，也反感示例用无 passphrase 的 `ssh-keygen -N \"\"` 生成 Ed25519 密钥。讨论还围绕 NIST/NSA 的后量子迁移建议展开：有人推荐 ML-DSA 与 ECDSA P-384 等替代或混合密钥，有人则指出普通 Cloudflare Worker 用户并非高算力攻击者的优先目标，且空 passphrase 的风险比 Curve25519 弱点更现实。",
+        "supportid": [
+          "51128025",
+          "51127321",
+          "51127709",
+          "51127588",
+          "51128027",
+          "51128858",
+          "51128943",
+          "51127245"
+        ]
+      },
+      {
+        "category": "复古 shell account 与层层虚拟化的技术实验",
+        "summary": "评论者将它视作早年大学 `shell account` 的新版本：用户凭自己的 SSH key 获得一个可反复进入的个人 Unix 环境，甚至有人建议“拒绝 Discord，安装 irssi”。底层实现被认为尤其荒诞而有趣：Linux 被编译为 WebAssembly，运行在 V8 和 Cloudflare Durable Object 中，`kwemu` 再模拟 aarch64。有人进一步戏谑地设想在其上运行 Minecraft server，再在 Minecraft 的 redstone CPU 中跑 Linux，形成多层嵌套的远程终端。也有人从中看到“持有 secret key 即同时取得存储和计算”的可能，称其接近 Content Addressable Compute；反面则担心这种隔离层会成为 LPE 的试验场。",
+        "supportid": [
+          "51129241",
+          "51127294",
+          "51128742",
+          "51127708",
+          "51128855",
+          "51127339"
+        ]
+      },
+      {
+        "category": "实际试用暴露的限制：Agent、超时与中心化",
+        "summary": "实际登录记录显示，用户获得的是 Alpine Linux 环境，约有 104MB 的 `/data` 持久盘，且可调用运行在 VM 外部 Workers AI 上的 `agent`，不需自行提供 API key。有人让 agent 执行无聊任务后耗费大量 token 并被踢出 SSH，会话实验也观察到约十几秒到近九十秒不等的关闭或超时行为。用户已尝试安装 lighthttpd 并通过隧道暴露服务，但之后链接不可用，印证了该环境的可用性和持续性都不稳定。评论还指出它完全依赖 Cloudflare 基础设施，服务随时可能消失或受平台条款、成本账单制约，不适合存放重要内容。",
+        "supportid": [
+          "51128142",
+          "51128906",
+          "51128906",
+          "51128257",
+          "51128129",
+          "51128644",
+          "51127468",
+          "51127343",
+          "51128006"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "SSH public/private key（SSH 公钥/私钥）",
+        "explanation": "SSH 以私钥签名、服务端用公钥验证身份；本项目以公钥指纹把登录者映射到同一份持久环境，泄露私钥则等同交出该环境访问权。"
+      },
+      {
+        "term": "Ed25519",
+        "explanation": "基于 Curve25519 的椭圆曲线数字签名算法，常用于 SSH 密钥；讨论中因后量子迁移建议及示例使用空 passphrase 而引发安全争议。"
+      },
+      {
+        "term": "post-quantum key exchange（后量子密钥交换）",
+        "explanation": "旨在抵御未来量子计算攻击的密钥协商机制；缺失时可能面临“store now, decrypt later”，即攻击者先录制加密流量、日后再解密。"
+      },
+      {
+        "term": "shell account",
+        "explanation": "早期大学或共享 Unix 主机向个人提供的远程命令行账号；这里指按 SSH 密钥分配的轻量、持久 Linux 环境。"
+      }
+    ],
+    "context": "Computer, Please 是一个把 SSH 登录做成个人临时 Unix 主机的实验性服务：同一把 SSH public key 再次登录会回到同一份文件系统，页面同时警告它只是可能消失的 toy。其运行栈采用 unkernel（将 Linux 运行于 WebAssembly 的项目）和 kwemu（aarch64 模拟器），部署在 Cloudflare Durable Objects（Cloudflare 的有状态边缘计算实例）上，并提供 Workers AI（Cloudflare 托管推理服务）驱动的命令行 agent。争议源于页面“分享 private key 即分享机器”的表述、无 passphrase 的 Ed25519 建议，以及 OpenSSH 对缺乏 post-quantum key exchange 的警告。讨论也延续了老式 shell account 的怀旧想象，但强调该服务受 Cloudflare、超时、成本和不透明实现所限制。",
+    "emoji": "🧪",
+    "sarcastic_question": "把私钥交朋友，难道就叫安全共享主机？"
+  },
+  "articleSummary": "## 一句话总结\n这是一个基于 Cloudflare Durable Objects 构建的极简 Linux 虚拟机服务，它把 SSH 公钥当作用户唯一标识，并在浏览器级的无服务器环境中集成了一个可以直接操作文件系统的 AI Agent。\n\n## 正文\n\n### 登录即注册，私钥即账户\n这可能是最极简的用户系统了。想用这台机器？不需要填表注册，也不需要密码，直接 `ssh ssh.computerplease.dev` 就行。系统通过你的 SSH 公钥指纹来识别身份，同一个 Key 登录就是同一台机器，文件都在；换个 Key 就是个全新的环境。说白了，你的 SSH Key 就是你的账户，分享私钥就等于分享了这台虚拟机的使用权。\n\n### 塞进 Durable Object 的 WebAssembly\n这东西背后的架构很有意思，它不是传统的 VPS，而是跑在 Cloudflare 边缘网络上的。核心是一个叫 `unkernel` 的项目，它把 Linux 编译成了 WebAssembly，然后塞进了一个 Cloudflare Durable Object 里。为了让 WASM 跑起来，作者还用 `kwemu` 模拟了 aarch64 架构。所以用户得到的其实是一个跑在边缘节点上的 Alpine Linux 环境，带有 Bash 和出站网络权限，数据持久化则全靠 SQLite。\n\n### AI Agent 就在“盒子”外面\n更有意思的是它内置的 AI 编程助手。这个 Agent 跑在 Workers AI 上，但它并不在虚拟机内部，而是和虚拟机并列，同处一个 Durable Object 中。这样的设计很巧妙：Agent 在虚拟机里只是一个命令行工具，但它能直接以你的身份运行 Bash、编辑文件。最重要的是，AI 的模型凭证和 API Key 完全不暴露给虚拟机内部，安全性大大提高。\n\n### 免费的午餐，但有限制\n既然是跑在边缘计算上，资源自然有限制。目前每个机器每小时限制 30 次提示，每天最多 150 次。对于临时测试、快速验证想法或者让 AI 帮你写点小脚本，这个额度绰绰有余。整个项目展示了无服务器架构的一种新玩法：把完整的操作系统环境压缩到一个 Durable Object 中，既实现了按需启动，又保证了状态持久化。"
+}
