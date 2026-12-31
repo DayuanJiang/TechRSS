@@ -1,0 +1,66 @@
+{
+  "date": "2027-01-01",
+  "total_feeds": 92,
+  "success_feeds": 84,
+  "total_articles": 2608,
+  "filtered_articles": 14,
+  "articles": [
+    {
+      "title": "Windfall: AMD and Nvidia GPU Driver for Apple Silicon",
+      "title_zh": "Windfall：让 Mac 通过 eGPU 跑 AMD/Nvidia 显卡",
+      "link": "https://www.jeffgeerling.com/blog/2026/windfall-gpu-driver-for-macos/",
+      "pub_date": "2026-12-31T08:40:00.000Z",
+      "summary": "## 一句话总结\n作者成功开发出名为 Windfall 的驱动，打破了 Apple Silicon 对第三方 GPU 的封锁，让 Mac 通过 Thunderbolt 外接 AMD 和 Nvidia 显卡，在性能上甚至超越了顶配的 M3 Ultra。\n\n## 正文\n\n### 从 \"Hackintosh\" 到 Apple Silicon 的跨界尝试\n故事的起因是作者折腾 \"macOS on Arm\" 项目。起初，他只是为了给非 Apple Silicon 的 Arm 设备（比如 Raspberry Pi 5 和 Ampere Altra）提供更好的图形支持，毕竟依赖 CPU 跑 llvmpipe 或者 Pi 5 自带的 VideoCore VII GPU，体验实在有限。他先是针对 AMD 的 Polaris 架构显卡写了驱动，但他突然冒出一个大胆的想法：既然这些非苹果硬件都能跑通，那能不能利用 Mac 上的 Thunderbolt 4/5 接口，把这个驱动移植到 Apple Silicon 上？结果不仅跑通了，效果还出奇地好。\n\n### 基础款 M4 Mac 的性能逆袭\n有意思的地方在于，这套方案不需要顶配硬件就能展现威力。作者在一台基础款 M4 Mac mini 上，外接了一块 Nvidia RTX PRO 6000 Max-Q 工作站显卡。在 Geekbench 7 Metal 测试中，这套 \"缝合怪\" 组合的性能直接超越了 M3 Ultra，甚至差点追平了尚未发布的 M5 Ultra。虽然这块 RTX 显卡的价格比作者的汽车还贵，但这证明了技术路线的可行性：即使是入门级 Mac，也能通过外接显卡获得巨大的性能提升。\n\n### 硬件门槛与复杂的安装过程\n想要复现这个实验，你需要一些特定硬件。除了 Mac，还需要一个支持 USB4/Thunderbolt 的 PCIe 扩展坞（作者推荐 JMT ADT-UT3G）以及电源。显卡兼容性非常广泛，从 AMD 的 Polaris 到最新的 RDNA4（包括 RX 9070 XT），再到 Nvidia 的 30 系列和 RTX PRO 系列均被验证可用。但核心难点在于软件安装：目前使用 Windfall 必须关闭 macOS 的系统完整性保护（SIP）。作者也坦承，目前的安装流程相当繁琐，不建议普通用户在生产环境中尝试。\n\n### 功能完备，不只是 \"点亮\" 这么简单\nWindfall 并不是一个只能跑分的花架子，它实现了完整的功能支持。通过这个驱动，eGPU 可以接管桌面渲染，支持多屏输出和镜像，甚至能通过 DisplayPort/HDMI 输出音频。对于开发者来说，更实用的是硬件视频编解码加速，以及通过 Metal 和光线追踪加速游戏和应用。作者展示了在 vkQuake 中跑出 658 fps 的成绩，以及在 Blender 中渲染场景的速度仅比 M5 Ultra 慢一点点。这说明驱动已经打通了从底层计算到上层渲染的链路。\n\n### LLM 推理与显存 \"池化\" 的妙用\n对于搞 AI 的开发者来说，这里有个巧妙的设计：Windfall 支持多 GPU 混合加速。作者做了一个实验，将 M4 mini 内置 GPU 的 32GB 显存与 Nvidia A2000 的 12GB 显存 \"池化\"，成功运行了 33GB 的 Qwen3 Next 80B 模型。虽然 Thunderbolt 链路的带宽限制了数据传输速度，但这种跨架构的显存容量叠加，让普通 Mac 也能跑起更大的模型，而不必完全依赖统一内存架构。\n\n### 视频编解码与带宽瓶颈\n当然，外接显卡并非没有代价。作者发现，虽然外接显卡能加速 H.264、H.265 和 AV1 编码，但 Thunderbolt 的带宽瓶颈非常明显。数据帧需要在 eGPU 和 Mac 的 CPU 之间来回传输，这导致在某些场景下，解码性能甚至不如 Mac 自带的集成 GPU。这说明在追求极致吞吐量的场景下，外接方案受限于物理链路，无法完全发挥显卡的全部实力。\n\n### 顺手修复了一个 macOS 的 \"陈年老 Bug\"\n在开发过程中，作者还意外解决了一个困扰他多年的问题。他有一台 LG 4K 显示器，每次 Mac 休眠时，显示器就会每隔 30 秒发出一次唤醒蜂鸣声，非常烦人。在调试 Windfall 的显示休眠逻辑时，Claude（作者使用的 AI 编程助手）帮他找到了正确的指令集，彻底修复了这个 Bug。这算是开发过程中的一个意外收获，侧面印证了深入底层驱动开发能暴露出系统层面的诸多细节。\n\n### 开源生态与未来的 \"围墙裂缝\"\nWindfall 的意义不仅在于性能提升，更在于打破了 Apple Silicon 相对封闭的硬件生态。虽然目前还需要关闭 SIP，且 iCloud 和 App Store 等服务仍有诸多限制，但作者展示了 macOS 在非苹果硬件（如 Pi 5、Orange Pi）上的无限可能。随着 Pectin、Malum 等项目的成熟，爱好者的尝试正在一点点撬动苹果精心维护的 \"围墙花园\"。对于需要额外 GPU 算力的开发者来说，这无疑打开了一扇新的大门。",
+      "source_name": "jeffgeerling.com",
+      "score": 18,
+      "depth": 9,
+      "novelty": 9,
+      "category": "engineering",
+      "keywords": [
+        "Windfall",
+        "eGPU",
+        "macOS",
+        "Metal"
+      ],
+      "rank": 1
+    },
+    {
+      "title": "★ The Ten Badge Commandments",
+      "title_zh": "应用角标的十条设计诫命",
+      "link": "https://daringfireball.net/2026/12/the_ten_badge_commandments",
+      "pub_date": "2026-12-31T20:25:47.000Z",
+      "summary": "Michael Lopp 提出应用角标设计的十条原则，核心包括：角标只应用于需要用户采取行动的事项、必须能一键清除、用户应能完全隐藏角标。Gruber 以 Apple Settings 中 AppleCare 推销角标和 Apple News 中无法解释的「7」角标为例，指出 Apple 违反了多条原则——角标难以清除、无法关闭、跨设备不一致、用户无法理解角标含义。这些设计缺陷将营销通知伪装成系统提示，损害了用户信任。",
+      "source_name": "daringfireball.net",
+      "score": 7,
+      "depth": 4,
+      "novelty": 3,
+      "category": "opinion",
+      "keywords": [
+        "badges",
+        "Apple",
+        "UX",
+        "notifications"
+      ],
+      "rank": 2
+    },
+    {
+      "title": "Notes from December 2026",
+      "title_zh": "2026 年末月度回顾",
+      "link": "https://evanhahn.com/notes-from-december-2026/",
+      "pub_date": "2026-12-31T06:00:00.000Z",
+      "summary": "",
+      "source_name": "evanhahn.com",
+      "score": 4,
+      "depth": 2,
+      "novelty": 2,
+      "category": "opinion",
+      "keywords": [
+        "month-notes",
+        "personal",
+        "Helmet.js",
+        "JavaScript"
+      ],
+      "rank": 3
+    }
+  ]
+}
