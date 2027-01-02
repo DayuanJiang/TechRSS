@@ -1,0 +1,114 @@
+{
+  "id": 51147014,
+  "by": "newswangerd",
+  "title": "Ask HN: What tools are you using to avoid AI lock in?",
+  "url": "",
+  "score": 302,
+  "createdAt": 1798842615,
+  "aiSummary": {
+    "chinese_title": "避免 AI 锁定：把上下文留在 Git，模型与 harness 随时切换",
+    "discussion_overview": [
+      {
+        "category": "锁定被认为夸大，切换已很廉价",
+        "summary": "许多评论者认为模型、provider 与 coding harness 已高度可替换，切换通常只是换 CLI、API key 或订阅，而新模型还能协助迁移旧配置。MCP 的普及和模型对通用自然语言指令的理解，使早年“某条 prompt 只适用于一个模型”的问题有所减弱。有人主张不要再引入一个专门的“反锁定工具”，否则只是把依赖从模型厂商转给该工具；更实用的是定期轮换模型和原生 harness。也有人认为应直接使用各厂商的一方 harness，以保留对 frontier model 最合适的 system prompt 和能力。",
+        "supportid": [
+          "51153343",
+          "51153594",
+          "51153198",
+          "51154308",
+          "51153839",
+          "51147169"
+        ]
+      },
+      {
+        "category": "真正的锁定在企业工作流、隐藏状态与专有功能",
+        "summary": "反对“切换只需几分钟”的观点指出，个人开发者与企业的迁移成本截然不同：SSO、权限、配额、采购审批和组织级集成往往难以替换。Claude Artifacts、Projects、内置 memory、Slides、邮件和文档连接等功能，会把业务流程及隐性上下文留在厂商产品内，且未必可导出。模型行为本身也会破坏可移植性，例如 WAF 场景中不同 Sonnet 版本对重试约束的理解差异很大，原有安全保护可能必须改成确定性代码。Cursor 迁至 Claude 加 LiteLLM 的案例还显示，Bugbot 缺失、prompt 工作流变化和成本上升都会使迁移远非无感。",
+        "supportid": [
+          "51154360",
+          "51155302",
+          "51153506",
+          "51154120",
+          "51154880",
+          "51155513"
+        ]
+      },
+      {
+        "category": "将记忆、决策和任务放回 Git 与纯文本",
+        "summary": "最常见的反锁定实践是把 PRD、TASKS、设计决策、工作日志、计划和 agent 假设写入 repo 中的 Markdown、YAML 或 AGENTS.md，而不是留在会话历史或厂商 memory。项目提供清晰的文档索引、wiki 式说明和带 `--help` 的 CLI 后，不同 agent 无需专用 plugin 就能自行理解工作环境。评论者还建议把可重复的 agent 操作逐步固化为确定性脚本，并用 Git、Forgejo 或 GitHub 保存 issues、PR 与变更记录。也有人提醒日志不应无限堆积：过期或错误的“记忆”会误导 agent，因此需要保持代码和少量经维护文档为事实来源。",
+        "supportid": [
+          "51154532",
+          "51154733",
+          "51154132",
+          "51153582",
+          "51154698",
+          "51153773"
+        ]
+      },
+      {
+        "category": "自建或采用多模型 meta-harness",
+        "summary": "不少人通过自建 harness、gateway 或 control plane，把 context、tool call、推理过程和 provider API 归一化，以便在同一任务中按成本、能力或额度切换模型。实现方式从 Pi、OpenCode 等开源 harness 的扩展，到 NixOS 声明式配置、统一 MCP proxy、会话数据库和跨机器 subagent 编排都有。此类系统还能把非视觉模型的截图请求转交视觉模型，或让不同厂商模型互相 review，从而让模型成为可替换的后端。不过评论也承认自建平台会迅速变复杂，通用聚合商如 OpenRouter 同样可能成为新的单点依赖与锁定层。",
+        "supportid": [
+          "51155055",
+          "51154139",
+          "51153671",
+          "51154316",
+          "51154026",
+          "51154048"
+        ]
+      },
+      {
+        "category": "开放权重、本地推理与安全隔离",
+        "summary": "一派将长期可用性、隐私和抗审查视为核心，主张同时保留 DeepSeek、Qwen、Mistral 等 open-weight models 的本地或自托管推理能力。即使本地模型暂时不及 frontier model，也能在 API 涨价、账号封禁、能力收紧或网络故障时充当后备，并避免把敏感数据完全交给云端。由于 agent 能执行命令，实践者强调以 Bubblewrap、Docker、microVM、默认拒绝的网络出口和凭据注入来隔离它们，避免模型直接读取 secrets。跨设备 agent mesh 虽方便，但若没有严格 sandbox 与访问控制，也会把任意命令执行扩散成严重攻击面。",
+        "supportid": [
+          "51153166",
+          "51155608",
+          "51154424",
+          "51154428",
+          "51153728",
+          "51149450"
+        ]
+      },
+      {
+        "category": "工程纪律比工具抽象更重要",
+        "summary": "一些评论者把抗锁定定义为保留人类对设计、需求和代码的理解：先用白板或纸面拆解问题，再让较小模型处理可测试的小任务。关键产出应由来自不同 provider 的模型交叉验证，并持续跑 eval；这类似备份演练，未实际测试过替代模型，就不能假定紧急时能切换。评论还警告，未经审查的 vibe coding 容易产生重复实现、结构扁平和难以由人维护的技术债，最终反而被昂贵的 AI 推理服务绑住。因而有人主张减少 AI 在关键闭环中的依赖，坚持人工 review、清晰规格和可独立运行的确定性代码。",
+        "supportid": [
+          "51153733",
+          "51153918",
+          "51148268",
+          "51153055",
+          "51154083",
+          "51154900"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "harness（代理运行框架）",
+        "explanation": "包裹 LLM 的执行层，通常负责 system prompt、工具调用、权限、subagent、会话和界面；模型可替换，但这些工作流配置常构成实际迁移成本。"
+      },
+      {
+        "term": "MCP（Model Context Protocol）",
+        "explanation": "让 agent 以标准方式发现和调用外部工具、数据源与服务的协议；评论者将其视为降低工具集成迁移成本的基础。"
+      },
+      {
+        "term": "AGENTS.md",
+        "explanation": "放在项目目录中的文本指令文件，用于向不同 coding agent 说明代码库规则、文档入口、任务流程和记忆位置。"
+      },
+      {
+        "term": "context compaction（上下文压缩）",
+        "explanation": "把长会话中的历史信息提炼为较短摘要，以节省 token 并维持 agent 的工作记忆；如何避免丢失关键细节仍被认为未解决。"
+      },
+      {
+        "term": "open-weight models（开放权重模型）",
+        "explanation": "公开可下载模型权重、可由第三方或自己部署推理的模型；它们被用作对闭源云模型的可用性、价格和审查风险的后备。"
+      },
+      {
+        "term": "sandboxing（沙箱隔离）",
+        "explanation": "限制 agent 可见文件、网络出口、系统调用和凭据的执行环境，防止能运行命令的 agent 误操作或泄露敏感数据。"
+      }
+    ],
+    "context": "讨论发生在 agentic coding 快速普及后：Claude Code（Anthropic 的命令行 coding agent）和 Codex（OpenAI 的编码代理）等产品已不只是聊天模型，而是包含记忆、工具、权限和多代理调度的 harness。争议的关键在于区分模型推理层与工作流状态层：更换 LLM API 通常容易，但厂商托管的 Artifacts、Projects、memory、企业身份权限和外部应用集成可能难以迁移。许多实践者因此以 Git repository（版本控制代码仓库）和 Markdown 保存可移植的任务、决策与上下文，再接入任意 agent。另一条路线是运行 open-weight models（可自行部署的开放权重模型）并用 sandbox（受限执行环境）隔离 agent，以应对价格、审查、隐私和服务中断风险。",
+    "emoji": "🛠️",
+    "sarcastic_question": "把记忆和流程全交厂商，还叫随时可迁移？"
+  }
+}

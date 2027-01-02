@@ -1,0 +1,96 @@
+{
+  "id": 51146184,
+  "by": "michalc",
+  "title": "localhost has automatic subdomains",
+  "url": "https://charemza.name/blog/posts/development/tips/subdomains-of-localhost/",
+  "score": 794,
+  "createdAt": 1798809613,
+  "aiSummary": {
+    "chinese_title": ".localhost 自动子域名：Cookie 隔离利器，但端口与 DNS 兼容性仍棘手",
+    "discussion_overview": [
+      {
+        "category": "Cookie 隔离与多项目开发价值",
+        "summary": "评论者指出，多个应用仅以 localhost:不同端口区分时，Cookie 不会按端口隔离；Cookie 的作用域主要是域名和路径，而不是 port。有人曾因另一个本地应用留下 access_token，导致 Zyxel 交换机管理页错误读取 Cookie header 中第一个 token=，从而无法登录。改用 project.localhost、功能分支名.localhost 等不同主机名，可以让并行项目、agent 和 git worktree 的地址更易辨认，也减少同名 Cookie 相互污染。讨论同时澄清，现代浏览器的 same-origin policy 中 origin 是 scheme、hostname 与 port，不包含 path；Cookie 的历史规则与现代 origin 模型并不完全一致。",
+        "supportid": [
+          "51147341",
+          "51147565",
+          "51151735",
+          "51150597",
+          "51150610",
+          "51150360",
+          "51148236"
+        ]
+      },
+      {
+        "category": "自动解析并非各环境一致，且可能泄露查询",
+        "summary": "RFC 6761 对 localhost 特殊域名规定，解析器应在本机处理 localhost 及其子域名，且不应把查询发往上游 DNS；若客户端未实现，递归 DNS 服务器也应提供兜底。然而实际支持高度不一致：Chrome、Firefox、curl、部分 macOS 和 systemd 体系可用，JVM、wget、Lynx、部分 Windows/Linux 组合则可能失败或依赖额外 resolver 配置。Google Public DNS 与 Cloudflare Public DNS 被举例仍返回 NXDOMAIN，而 Quad9 返回 127.0.0.1；glibc、musl 和 NetBSD C library 是否支持也取决于 NSS 模块与系统配置。反对者因此警告，未被本地拦截的项目子域名可能被发送给远程 DNS，泄露本地项目名称；host/dig 一类直接查 DNS 的工具也可能和 ping、浏览器的系统级解析结果不同。",
+        "supportid": [
+          "51146738",
+          "51148208",
+          "51149321",
+          "51146663",
+          "51149448",
+          "51148582",
+          "51149020",
+          "51147567",
+          "51147607"
+        ]
+      },
+      {
+        "category": "子域名不能天然映射端口，需代理或更多本地地址",
+        "summary": "许多人认为 .localhost 的最大缺口是 DNS 只能把名称映射到 IP，不能直接把 s3000.localhost 自动导向 3000 port。因此，HTTP/HTTPS 的常见方案是在 80/443 部署 Caddy、nginx 或 Traefik（反向代理），根据浏览器发送的 Host header 转发到不同后端端口，并可集中处理 TLS 证书。portless.sh、localrelay、local-proxy 和 baywatch 等工具正是将这种路由自动化；反向代理也让本地环境更接近生产部署。替代路线包括为每个服务使用不同的 127.x.x.x 地址、Docker/容器域名，或建立 network namespace，让各隔离网络都能使用相同 port；Unix socket 则适合不需浏览器直连的本机进程通信。",
+        "supportid": [
+          "51146776",
+          "51146864",
+          "51148653",
+          "51146968",
+          "51151398",
+          "51151480",
+          "51147602",
+          "51146918",
+          "51147832"
+        ]
+      },
+      {
+        "category": "127/8 的实用性与 IPv6 回环设计争议",
+        "summary": "IPv4 将整个 127.0.0.0/8 保留为 loopback，意味着开发者可在 127.0.0.1、127.0.0.2 等不同地址上复用同一个 port，并可用 hosts 文件为服务命名。一些人用这套空间运行大量 WebSocket 或 TLS 终止实例、测试 IP 黑名单，或绕过设备只过滤 127.0.0.1 的粗糙规则；Linux 常可直接 bind 任意 127 地址，macOS 往往需手动给 lo0 添加 alias。评论者感叹 IPv6 虽有极大地址空间却只有 ::1 一个标准 loopback，使用 ULA 或 link-local 并不等价，后者还涉及接口标识和路由限制。有人支持正在讨论的 IPv6 loopback /48 前缀提案，以恢复多本地地址的便利；也有人认为 /48 规模过大，应按 /64 子网而非单个地址来理解 IPv6 分配。",
+        "supportid": [
+          "51146432",
+          "51147577",
+          "51147710",
+          "51147656",
+          "51147091",
+          "51147402",
+          "51148153",
+          "51149023"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": ".localhost / RFC 6761",
+        "explanation": "RFC 6761 是为特殊用途域名规定处理规则的标准；其中要求 localhost 及其子域名应在本机解析到 loopback，而非依赖公共 DNS。"
+      },
+      {
+        "term": "Loopback（127.0.0.0/8、::1）",
+        "explanation": "回环地址将网络连接返回本机。IPv4 保留整个 127/8 网段，IPv6 标准上通常只有 ::1。"
+      },
+      {
+        "term": "反向代理（reverse proxy）",
+        "explanation": "在统一入口接收请求，再按 Host header、路径等规则转发给不同后端服务，可把域名映射到不同 port。"
+      },
+      {
+        "term": "Host header / virtual host",
+        "explanation": "HTTP 请求携带的目标主机名；Web 服务器或反向代理可据此在同一 IP 和 port 上选择不同应用。"
+      },
+      {
+        "term": "network namespace",
+        "explanation": "Linux 的网络隔离机制，每个 namespace 可拥有独立接口、路由和 localhost，使多个服务可重复使用相同端口。"
+      }
+    ],
+    "context": "这篇讨论围绕 .localhost（保留给本机回环解析的特殊域名）及其任意层级子域名，例如 foo.bar.localhost，通常可指向 127.0.0.1 或 ::1。RFC 6761（定义特殊用途域名处理方式的 IETF 标准）试图让这类名称无需 hosts 文件或 wildcard DNS 即可在本地工作，但浏览器、操作系统 resolver、语言运行时和公共 DNS 的实现并不统一。对 Web 开发者而言，不同子域名能改善 localhost:不同端口下的 Cookie 命名冲突与多项目辨识，但域名本身不会携带 port，因此仍需 Caddy、nginx 或 Traefik（HTTP 反向代理）完成按主机名分流。讨论还延伸到 IPv4 的 127/8 回环地址池、IPv6 仅有 ::1 的设计，以及未本地处理的查询可能外泄至公共 DNS 的隐私风险。",
+    "emoji": "🤯",
+    "sarcastic_question": "十六百万回环地址，却还得背端口号？"
+  },
+  "articleSummary": "## 一句话总结\n`localhost` 自带无限层级的子域名解析能力，且被浏览器视为安全上下文，开发者完全可以告别手动修改 `/etc/hosts` 的原始时代。\n\n## 正文\n\n### 多年来我们都在做无用功\n很多开发者在本地开发需要多域名环境时，习惯性地去折腾 `/etc/hosts` 文件。作者最近才发现，这个习惯其实完全没必要。核心事实很简单：`localhost` 本身就支持自动子域名解析。不管你是访问 `anything.localhost`，还是嵌套层级更深的 `many.nested.subdomains.localhost`，它们都会自动指向 `127.0.0.1`。\n\n### 浏览器的“安全”红利才是关键\n这不仅仅是省去了修改系统配置文件的麻烦，更有意思的地方在于浏览器的安全策略处理。浏览器直接将这些 `.localhost` 域名视为安全上下文（Secure Context）。这意味着即便没有配置 HTTPS，你的本地应用也能像运行在真实 HTTPS 环境下一样正常工作，很多现代 Web API 的限制也就随之解开了。一切就像作者说的，“just works”。"
+}

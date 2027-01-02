@@ -1,0 +1,81 @@
+{
+  "id": 51092557,
+  "by": "wondersky",
+  "title": "Vim flaw allows Linux, macOS command execution when opening files",
+  "url": "https://github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh",
+  "score": 130,
+  "createdAt": 1798843815,
+  "aiSummary": {
+    "chinese_title": "Vim Modeline 漏洞：打开文件可在 Linux/macOS 执行命令",
+    "discussion_overview": [
+      {
+        "category": "关闭 Modeline 与相关配置的加固建议",
+        "summary": "多名用户认为 Modeline 长期是高风险功能，建议在 vimrc 中使用 `set nomodeline` 或 `set modelines=0` 禁用它。评论指出仅关闭 Modeline 未必足够：攻击路径还可能依赖 tags lookup，因此建议同时设为 `set tags=`；也有人为 Neovim 关闭 `editorconfig`。Gentoo Linux 据称自约 2004 年起就在全局 vimrc 禁用 Modeline，macOS 自 2007 年起也有该默认设置，但 Homebrew 版 Vim 不一定继承这一防护。",
+        "supportid": [
+          "51153328",
+          "51153377",
+          "51154189",
+          "51154770",
+          "51153932",
+          "51154786",
+          "51155473"
+        ]
+      },
+      {
+        "category": "Modeline 的合理用途与功能越界",
+        "summary": "反对者认为，被编辑文件竟能改变编辑器自身设置，本身就是不合理的信任倒置。支持其有限用途的人指出，按文件设置换行列数、tab 宽度和 filetype 确实方便，但能力应严格限于这些基础显示与格式选项。现代工作流中，LSP 与按文件名模式配置 filetype 的 autocommand 已能承担许多原本依赖 Modeline 的需求。因而评论的核心不是反对所有按文件配置，而是反对它获得可触发命令或绕过隔离的能力。",
+        "supportid": [
+          "51153848",
+          "51154961",
+          "51153985",
+          "51153289"
+        ]
+      },
+      {
+        "category": "Neovim 是否受影响及其边界",
+        "summary": "有评论认为 Neovim 不受这条具体攻击链影响，因为它移除了经典 Vim 的 termcap `t_XX` 选项和 `<t_XX>` keycode 配置机制。该观点称 Neovim 将终端视为 UI，并采用较现代的 TUI、terminfo 和 unibilium 方式处理终端输入，因此缺少漏洞所依赖的关键组件。与此同时，Neovim 用户仍被建议关闭 Modeline、tags 和 EditorConfig，说明“不受此特定漏洞影响”不等于所有来自文件的配置输入都值得信任。讨论也反映出用户对 Vim 与 Neovim 安全差异缺乏清晰认知。",
+        "supportid": [
+          "51154605",
+          "51155433",
+          "51153355",
+          "51154189"
+        ]
+      },
+      {
+        "category": "便利功能累积成安全债",
+        "summary": "评论将此事放进更广泛的软件设计批评中：不少漏洞并非单纯实现失误，而是为了便利而引入了本不该存在的功能边界。90 年代常见的 Modeline、Telnet 和 NFS 上的 setuid 被举为当年习以为常、如今看来危险的例子。Windows 可移动介质 Autorun 也被拿来类比：它原本服务于 CD-ROM 多媒体自动启动的体验，却在缺乏足够 sandboxing 时成为严重攻击面。简化系统、减少隐式执行路径被视为比不断追加补丁更可靠的安全策略。",
+        "supportid": [
+          "51153949",
+          "51154589",
+          "51155515",
+          "51154643",
+          "51155494"
+        ]
+      },
+      {
+        "category": "“安全打开文本”预期被打破",
+        "summary": "一些长期偶尔使用 Vim 的用户表示，此前根本不知道 Modeline 的存在，并自然假定用编辑器打开下载文件是安全操作。这种落差让人联想到 Log4j 一类由输入触发远程代码执行的问题：危险能力隐藏在普通功能之后。有人因此考虑换编辑器甚至自写编辑器，但回应指出任何复杂编辑器都可能有类似历史包袱。也有人强调编辑器功能不应被当作安全边界，表明真正的风险控制仍需依赖隔离、权限和可信输入策略。",
+        "supportid": [
+          "51154104",
+          "51154377",
+          "51155377",
+          "51153257"
+        ]
+      }
+    ],
+    "terminologies": [
+      {
+        "term": "Modeline（模式行）",
+        "explanation": "嵌入文本文件开头或结尾的 Vim 配置指令，可在打开文件时设置局部编辑选项；若可影响危险功能，恶意文件便能利用它。"
+      },
+      {
+        "term": "tags / tags file",
+        "explanation": "供 Vim 跳转到符号定义的索引文件；评论指出其查找和处理也可能成为即使关闭 Modeline 后仍需防范的输入路径。"
+      }
+    ],
+    "context": "该漏洞涉及 Vim（经典的 Unix 文本编辑器）处理恶意文件时的命令执行风险，标题强调 Linux 与 macOS 上仅“打开文件”即可触发攻击。Modeline（写在文件首尾、用于设置编辑器选项的机制）原本为 tab 宽度、换行和 filetype 等按文件配置而设计，但评论认为其历史功能边界过宽。讨论还提及 tags file（Vim 用于符号跳转的索引文件）及 sandbox gap（隔离机制缺口），说明禁用 Modeline 也未必切断所有相关路径。对于 Neovim（Vim 的现代重构分支），评论认为其删除了经典 Vim 的 termcap `t_XX` 终端能力配置机制，可能避开这条特定攻击链。",
+    "emoji": "😬",
+    "sarcastic_question": "打开文本都能执行命令，这叫编辑器还是木马？"
+  },
+  "articleSummary": "## 一句话总结\nVim 的 modeline 机制存在校验逻辑漏洞，攻击者可通过设置终端按键码，将终端回显数据“合成”为恶意指令，在用户打开文件时悄无声息地执行系统命令。\n\n## 正文\n\n### Modeline 的安全防线被“旁路”了\nVim 的 modeline 功能本意是方便项目统一编辑器配置，比如设置缩进。为了防止恶意文件通过 modeline 执行代码，Vim 设立了严格的检查机制：要么选项带有 `P_SECURE` 或 `P_NO_ML` 标志被拒，要么在 `modelinestrict` 白名单里放行。但问题出在终端按键码（Key codes）上。在 `src/option.c` 的 `validate_opt_idx()` 函数里，校验逻辑只针对“非负”的选项索引（option index）。按键码的索引是负数，结果就是它既没有携带安全标志，也没被白名单校验，直接绕过了所有防御工事。\n\n### 文档说“不行”，代码说“行”\n更有意思的是，这个漏洞不仅骗过了代码，还违背了 Vim 自己的文档。根据 `:Help :set-termcap` 的说明，`t_xx` 这类终端选项本应被禁止在 modeline 或沙盒中设置。但现实很骨感：代码逻辑里，按键码因为索引为负，完美避开了 `P_SECURE` 等安全检查。这意味着，即便用户开启了 `modelinestrict`，攻击者依然能在 modeline 里通过 `set <F9>=...` 这样的指令随意定义按键码。\n\n### 把终端回显变成“按键”\n既然能定义按键码，怎么利用呢？核心思路是“借刀杀人”。Vim 启动时通常会向终端请求光标位置，终端会回复一个类似 `<Esc>[2` 的序列。攻击者可以在 modeline 里把这个回复序列映射成特定的按键。比如，把 `<Esc>` 映射为某个功能键，把 `[` 映射为另一个。这样一来，终端原本正常的回复数据，被 Vim 误读成了用户按下的一系列按键。\n\n### 无需按键，自动执行命令\n这一连串“合成”出来的按键，可以被设计成一条 Vim 命令。文章举了个例子：攻击者构造的序列可以合成 `Y@\"` 这样的指令。这行指令的意思是：Yank（复制）一行内容，然后作为命令执行。这还没完，这个漏洞还能通过沙盒的缺口，污染 tags 文件，即便你关掉了 `modeline` 也有可能中招。说白了，就是利用终端的回显数据，伪造用户输入，执行任意代码。\n\n### 默认配置下的“完美风暴”\n这个漏洞的杀伤力在于它的触发条件非常“丝滑”。只要你在 Unix-like 系统（Linux/macOS）的终端里运行 Vim，且你是非 root 用户（默认开启 `modeline`），攻击就生效。你只需要做一件事：打开一个文件。不管它是 `README.md` 还是 `Makefile`，只要文件里藏着恶意构造的 modeline，你的系统权限就拱手让人了。好消息是，GUI 版本的 Vim 不受影响，因为它不依赖这种终端交互。\n\n### 补丁逻辑简单直接\n怎么修？既然是因为负数索引逃过了校验，那就把门关死。修复方案非常直接：直接拒绝任何在 modeline 或沙盒中设置按键码的尝试。这把之前漏掉的 `t_xx` 和 `<key>` 设置全部拦截在外。Vim 官方已经在 patch [v9.2.1608](https://github.com/vim/vim/releases/tag/v9.2.1608) 中修复了该问题，编号 CVE-2026-160591。如果你还在用老版本的终端 Vim，赶紧升级，或者暂时禁用 `modeline` 功能。"
+}
