@@ -1,9 +1,9 @@
 {
   "date": "2027-01-02",
   "total_feeds": 92,
-  "success_feeds": 83,
-  "total_articles": 2598,
-  "filtered_articles": 8,
+  "success_feeds": 84,
+  "total_articles": 2609,
+  "filtered_articles": 12,
   "articles": [
     {
       "title": "Agents Don’t Hallucinate",
@@ -101,6 +101,25 @@
       "rank": 5
     },
     {
+      "title": "This Week in Package Management: 2 January 2027",
+      "title_zh": "包管理器安全漏洞周报：PDM、Poetry、pnpm、Homebrew 多个高危修复",
+      "link": "https://nesbitt.io/2027/01/02/this-week-in-package-management.html",
+      "pub_date": "2027-01-02T10:00:00.000Z",
+      "summary": "## 一句话总结\n本周包管理领域安全漏洞频发，PDM、Poetry、Homebrew 等主流工具均修复了高危漏洞，同时社区在供应链安全、依赖健康度研究以及项目可持续性方面有了新的反思。\n\n## 正文\n\n### PDM 与 Poetry 的缓存与校验陷阱\n本周安全板块相当热闹，Python 生态的两个主流工具 PDM 和 Poetry 纷纷中招。PDM 2.30.1 修复了四个漏洞，其中三个评级为高。最值得警惕的是 GHSA-3mq8-wwr6-jfm7：PDM 的元数据缓存仅用包名和版本号作为 key。这意味着，一旦某个项目解析了来自恶意索引的包，这个恶意索引的依赖列表就会\"污染\"缓存，进而被其他项目使用，导致锁文件里多出不该有的包。现在的修复方案是将缓存按包源和分发文件进行隔离。\n\nPoetry 2.5.4 也不遑多让，一口气修了五个关于 git 依赖处理的漏洞。有意思的是 GHSA-h6f9-3gvr-qp8j：Poetry 在解析锁定的 commit id 时，竟然优先把它当成 tag 或分支名处理，最后才当 commit。攻击者只要推送一个 40 字符的十六进制引用名（Gitea 和 Forgejo 允许这种操作），就能偷梁换柱。此外，缩写的 commit hash 也有坑，Poetry 会匹配到第一个前缀相符的远程引用，包括 GitHub PR 自动创建的引用。维护者现在建议文档里直接写全完整的 hash。\n\n### Homebrew 的沙箱逃逸与 pnpm 的\"双面\"包\nHomebrew 和 pnpm 的漏洞同样值得开发者关注。Homebrew 7.0.25 修复了一个高危漏洞 GHSA-gmc8-92gf-3p4g。在 macOS 沙箱机制中，虽然配置文件拒绝写入 `bin/brew`，但在 Apple Silicon 上，一条允许写入 `bin` 的规则优先级更高；在 Intel 上，拒绝规则竟然只作用于符号链接的目标。这导致恶意 formula 能替换 `brew` 二进制，从而在后续命令中逃逸沙箱。\n\npnpm 这边的问题更隐蔽。GHSA-fjv5-c46m-mwj3 揭示了一种攻击手法：攻击者可以构造一个 tarball，让 pnpm 和 npm 解压出不同的文件结构（包括不同的 `package.json`）。如果你用 npm 兼容的工具做恶意软件扫描，看到的是一套\"干净\"代码，但 pnpm 安装的却是另一套。这种工具链不一致带来的盲区，在供应链攻击中尤为致命。\n\n### 从 anacron 后门看供应链攻击的隐蔽性\n说完工具漏洞，来看看供应链安全的深层案例。Marta Rybczynska 追踪了上周披露的 anacron 后门事件。这个补丁修改了 11 个文件，增加了 1668 行代码，甚至自带了 Base64 和 SHA-256 实现。最讽刺的是，anacron 这个工具的上游最后一次发布还是在 2000 年 6 月。攻击者没像 xz 那样花两年时间去潜伏，只靠一个被接受的补丁就在 Debian 里潜伏了一年多。\n\n这直接关联到欧盟《网络弹性法案》（CRA）的第 13(5) 条款。从 2027 年 12 月起，制造商必须对集成的第三方组件进行尽职调查，这自然也包括发行版打的补丁。这给所有维护\"僵尸项目\"的发行版敲响了警钟：上游不动不代表你就安全了，打补丁的过程本身就是风险点。\n\n### 依赖健康度：R 语言生态的启示\n学术界对包管理生态的研究也带来了新视角。一篇被 ICSE 2027 接收的论文分析了 1998 年至 2026 年间 CRAN 上的所有 R 包。数据很有意思：虽然包的中位大小和复杂度基本持平，但依赖图却在加深，且越来越多的发布版不再约束依赖版本。更令人担忧的是，作者发现大量未披露的破坏性 API 变更隐藏在次版本号中，而且约 53% 的这类包甚至没有测试用例。\n\n另一篇关于容器漏洞的研究则揭示了自动更新的局限。在对 Docker 官方仓库长达六年的追踪中，研究发现 78% 继承自基础镜像的漏洞在披露 30 天后依然存在。主要原因在于上游镜像生命周期结束导致自动重建停止。这说明，如果你的基础镜像停止维护，哪怕上游修了漏洞，你的容器也可能一直带着旧漏洞运行。\n\n### 新工具与新规则的涌现\n在工具更新方面，Homebrew 7.0.23 到 7.0.25 版本将 bottle attestation 扩展到了第三方 tap，允许第三方源发布并验证其构建产物的证明。pnpm 13.0.0-alpha.1 则修复了一个覆盖逻辑的问题：以前 override 只匹配别名，现在能正确覆盖通过 `npm:` 别名安装的依赖包。mise 也更新了其实验性的更新 PR 功能，默认会等待 7 天再拉取更新（安全修复除外），并新增了对 Nix flake dev shell 的支持。\n\n社区动态方面，Perl 社区迎来了一个新的依赖管理器 Caravan，由 cpanm 的作者用 Rust 编写，支持 `cpanfile` 并内置了安全审计功能。CRAN 则出台了新政策，限制每个作者或维护者 30 天内提交新包不得超过两个，显然是为了应对维护压力。与此同时，Linux man-pages 项目的维护者因为赞助资金枯竭宣布停止工作，再次凸显了开源基础设施维护的可持续性难题。",
+      "source_name": "nesbitt.io",
+      "score": 14,
+      "depth": 8,
+      "novelty": 6,
+      "category": "security",
+      "keywords": [
+        "PDM",
+        "Poetry",
+        "pnpm",
+        "Homebrew"
+      ],
+      "rank": 6
+    },
+    {
       "title": "Flask in 2026",
       "title_zh": "Flask 2026 年度回顾：低质量 PR 泛滥与应对",
       "link": "https://blog.miguelgrinberg.com/post/flask-in-2026",
@@ -117,7 +136,7 @@
         "LLM contributions",
         "maintainer"
       ],
-      "rank": 6
+      "rank": 7
     },
     {
       "title": "Ten reasons to be optimistic about software engineering and AI",
@@ -136,7 +155,26 @@
         "career",
         "human-AI partnership"
       ],
-      "rank": 7
+      "rank": 8
+    },
+    {
+      "title": "Building an Understanding Before Building",
+      "title_zh": "别让 Agent 规划，先让它帮你理解问题",
+      "link": "https://blog.jim-nielsen.com/2027/building-an-understanding/",
+      "pub_date": "2027-01-01T19:00:00.000Z",
+      "summary": "作者批评当前 AI agent 的「规划模式」体验糟糕：被迫回答 40 道选择题、读到一半就疲劳选默认选项、最后面对一堵 Markdown 墙被迫 yes/no 批准。这种流程无法像人类对话那样随时暂停、深挖某个细节、要求研究或原型验证。作者改用「理解优先」策略：不设目标、不暴露意图，只把 agent 当研究工具提问，逐步建立对问题域的认知。等理解充分后，再进入规划或构建阶段。这种方式能暴露问题背景中无数细小信息点，让后续方案更扎实。",
+      "source_name": "blog.jim-nielsen.com",
+      "score": 11,
+      "depth": 5,
+      "novelty": 6,
+      "category": "ai-ml",
+      "keywords": [
+        "agent",
+        "planning",
+        "workflow",
+        "interaction"
+      ],
+      "rank": 9
     },
     {
       "title": "My ears are getting worse and disk space is getting more expensive",
@@ -155,7 +193,43 @@
         "storage",
         "aging"
       ],
-      "rank": 8
+      "rank": 10
+    },
+    {
+      "title": "No more trivial problems",
+      "title_zh": "当 AI 让一切编程问题都变得「平凡」",
+      "link": "https://simonwillison.net/2027/Jan/2/trivial/",
+      "pub_date": "2027-01-02T09:01:52.000Z",
+      "summary": "程序员圈子里曾有个玩笑：说某个问题「平凡」意味着知道怎么解决，说「非平凡」意味着不知道。这个笑话正在失效，因为想象力级模型让几乎所有问题都变得「平凡」——至少按上述定义如此。",
+      "source_name": "simonwillison.net",
+      "score": 7,
+      "depth": 3,
+      "novelty": 4,
+      "category": "opinion",
+      "keywords": [
+        "LLM",
+        "programming",
+        "trivial"
+      ],
+      "rank": 11
+    },
+    {
+      "title": "Apple IIe: An unplanned update to the Apple II line",
+      "title_zh": "Apple IIe：意外成功的经典机型",
+      "link": "https://dfarq.homeip.net/apple-iie-an-unplanned-update-to-the-apple-ii-line/?utm_source=rss&#038;utm_medium=rss&#038;utm_campaign=apple-iie-an-unplanned-update-to-the-apple-ii-line",
+      "pub_date": "2027-01-02T12:00:47.000Z",
+      "summary": "Apple IIe 于 1983 年 1 月发布，成为 Apple II 系列最畅销且生产时间最长的型号（持续至 1993 年）。这款机型源于 Apple III 的商业失败，通过集成两颗定制芯片将主板芯片数从 100 多个降至 31 个，内置 80 列显示、小写字母支持和 64KB 可扩展至 128KB 的内存，售价 1395 美元。IIe 延续了 Wozniak 的开放设计理念，保留 8 个扩展插槽，与 Jobs 主张的封闭设计形成对比。尽管在 1982 年圣诞节后一周发布可能引发 Osborne Effect，但通过适度保密和提前泄露消息，成功避免了负面影响。",
+      "source_name": "dfarq.homeip.net",
+      "score": 7,
+      "depth": 4,
+      "novelty": 3,
+      "category": "other",
+      "keywords": [
+        "Apple IIe",
+        "retro computing",
+        "hardware history"
+      ],
+      "rank": 12
     },
     {
       "title": "Al Alcorn born January 1, 1948",
@@ -174,7 +248,24 @@
         "Pong",
         "Steve Jobs"
       ],
-      "rank": 9
+      "rank": 13
+    },
+    {
+      "title": "Stewart Brand has died",
+      "title_zh": "Stewart Brand 去世",
+      "link": "https://oldvcr.blogspot.com/2027/01/stewart-brand-has-died.html",
+      "pub_date": "2027-01-02T05:38:31.464Z",
+      "summary": "",
+      "source_name": "oldvcr.blogspot.com",
+      "score": 2,
+      "depth": 1,
+      "novelty": 1,
+      "category": "other",
+      "keywords": [
+        "Stewart Brand",
+        "obituary"
+      ],
+      "rank": 14
     }
   ]
 }
